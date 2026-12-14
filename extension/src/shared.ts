@@ -35,6 +35,9 @@ export function sendMessage<K extends keyof MessageMap>(
   type: K,
   ...args: MessageMap[K]["req"] extends undefined ? [] : [payload: MessageMap[K]["req"]]
 ): Promise<MsgResult<MessageMap[K]["res"]>> {
+  if (!chrome?.runtime?.id) {
+    return Promise.resolve({ ok: false, error: "Extension updated — refresh this tab." });
+  }
   return new Promise((resolve) =>
     chrome.runtime.sendMessage({ type, payload: args[0] }, (res: MsgResult<MessageMap[K]["res"]> | undefined) =>
       resolve(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message ?? "Runtime error" } : res ?? { ok: false, error: "No response" })
