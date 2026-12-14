@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GamiMediaHarvester</string>
+    <string name="share_target_label">Harvest Media</string>
+
+    <string name="nav_harvest">Harvest</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="status_online">Online · v%1$s</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_checking">Checking…</string>
+    <string name="status_detail">yt-dlp %1$s · %2$d cached</string>
+
+    <string name="url_label">Media URL (X, Reddit, Instagram)</string>
+    <string name="url_placeholder">https://x.com/…</string>
+    <string name="force_gif">Force GIF</string>
+    <string name="btn_download">Download</string>
+    <string name="btn_downloading">Downloading…</string>
+    <string name="btn_paste">Paste</string>
+
+    <string name="recent_cache_title">Recent Server Cache</string>
+    <string name="recent_cache_empty">No cached media on server yet.</string>
+    <string name="btn_refresh">Refresh</string>
+    <string name="btn_save">Save</string>
+
+    <string name="settings_server_section">Server</string>
+    <string name="settings_server_url">Server URL</string>
+    <string name="settings_api_key">API Key</string>
+    <string name="settings_save_test">Save &amp; Test</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="settings_language_section">Language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_share_hint">Tip: Use Share → Harvest Media from X, Reddit, or Instagram to auto-download straight to Downloads/GamiMediaHarvester.</string>
+
+    <string name="notif_channel_name">Media Downloads</string>
+    <string name="notif_downloading_title">Harvesting media…</string>
+    <string name="notif_saved_title">Saved %1$s</string>
+    <string name="notif_saved_body">%1$s · Saved to Downloads/GamiMediaHarvester</string>
+    <string name="notif_failed_title">Download failed</string>
+
+    <string name="toast_downloading">Harvesting media…</string>
+    <string name="toast_saved">Saved %1$s</string>
+    <string name="toast_no_url">No valid URL found in shared text</string>
+    <string name="error_generic">Download failed: %1$s</string>
+</resources>

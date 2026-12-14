@@ -28,6 +28,14 @@ downloads/
 cookies.txt
 *.cookies
 
+# Android / Gradle
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/buildSrc/.gradle/
+android/buildSrc/build/
+
 # OS & editor files
 .DS_Store
 Thumbs.db

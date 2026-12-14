@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GamiMediaHarvester</string>
+    <string name="share_target_label">Pobierz media</string>
+
+    <string name="nav_harvest">Pobierz</string>
+    <string name="nav_settings">Ustawienia</string>
+
+    <string name="status_online">Online · v%1$s</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_checking">Sprawdzanie…</string>
+    <string name="status_detail">yt-dlp %1$s · %2$d w cache</string>
+
+    <string name="url_label">Link do mediów (X, Reddit, Instagram)</string>
+    <string name="url_placeholder">https://x.com/…</string>
+    <string name="force_gif">Wymuś GIF</string>
+    <string name="btn_download">Pobierz</string>
+    <string name="btn_downloading">Pobieranie…</string>
+    <string name="btn_paste">Wklej</string>
+
+    <string name="recent_cache_title">Ostatnie z cache serwera</string>
+    <string name="recent_cache_empty">Brak zapisanych mediów na serwerze.</string>
+    <string name="btn_refresh">Odśwież</string>
+    <string name="btn_save">Zapisz</string>
+
+    <string name="settings_server_section">Serwer</string>
+    <string name="settings_server_url">Adres serwera</string>
+    <string name="settings_api_key">Klucz API</string>
+    <string name="settings_save_test">Zapisz i przetestuj</string>
+    <string name="settings_saved">Zapisano ustawienia</string>
+    <string name="settings_language_section">Język</string>
+    <string name="settings_language_system">Domyślny systemowy</string>
+    <string name="settings_share_hint">Wskazówka: Użyj Udostępnij → Pobierz media w X, Reddit lub Instagram, aby automatycznie zapisać do Downloads/GamiMediaHarvester.</string>
+
+    <string name="notif_channel_name">Pobieranie mediów</string>
+    <string name="notif_downloading_title">Pobieranie mediów…</string>
+    <string name="notif_saved_title">Zapisano %1$s</string>
+    <string name="notif_saved_body">%1$s · Zapisano w Downloads/GamiMediaHarvester</string>
+    <string name="notif_failed_title">Błąd pobierania</string>
+
+    <string name="toast_downloading">Pobieranie mediów…</string>
+    <string name="toast_saved">Zapisano %1$s</string>
+    <string name="toast_no_url">Nie znaleziono poprawnego linku</string>
+    <string name="error_generic">Błąd pobierania: %1$s</string>
+</resources>
