@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # --- Backend ---
-FROM golang:1.23-alpine AS backend-builder
+FROM golang:1.26-alpine AS backend-builder
 WORKDIR /app/backend
 ARG TARGETOS
 ARG TARGETARCH

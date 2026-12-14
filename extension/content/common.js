@@ -9,120 +9,89 @@
   function showToast(message, kind = "info", durationMs = 3500) {
     let container = document.getElementById("gmh-toast-container");
     if (!container) {
-      container = document.createElement("div");
-      container.id = "gmh-toast-container";
+      container = Object.assign(document.createElement("div"), { id: "gmh-toast-container" });
       document.body.appendChild(container);
     }
-
-    const toast = document.createElement("div");
-    toast.className = `gmh-toast gmh-toast--${kind}`;
-    toast.textContent = message;
+    const toast = Object.assign(document.createElement("div"), {
+      className: `gmh-toast gmh-toast--${kind}`,
+      textContent: message
+    });
     container.appendChild(toast);
-
     setTimeout(() => {
       toast.remove();
-      if (container && container.childElementCount === 0) {
-        container.remove();
-      }
+      if (!container.childElementCount) container.remove();
     }, durationMs);
   }
 
   function formatSize(bytes) {
     if (!bytes || bytes <= 0) return "";
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return bytes < 1048576 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
   }
 
-  /**
-   * Creates a reusable download button with loading, success, and error states.
-   * Holding Shift while clicking forces GIF conversion even for standard videos.
-   */
-  function createDownloadButton({ site, getMediaInfo, inline = false, extraClass = "" }) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `gmh-btn ${inline ? "gmh-btn--inline" : ""} ${extraClass}`.trim();
+  function hasGifBadge(root) {
+    if (!root) return false;
+    for (const el of root.querySelectorAll("span, div")) {
+      if (!el.childElementCount && el.textContent?.trim() === "GIF") return true;
+    }
+    return false;
+  }
 
-    const initialInfo = getMediaInfo();
+  function setBtnState(btn, state, icon, html) {
+    btn.classList.remove("gmh-btn--loading", "gmh-btn--success", "gmh-btn--error");
+    if (state) btn.classList.add(`gmh-btn--${state}`);
+    btn.innerHTML = `${ICONS[icon]}${html}`;
+  }
+
+  function createDownloadButton({ site, getMediaInfo, inline = false, extraClass = "" }) {
+    const btn = Object.assign(document.createElement("button"), {
+      type: "button",
+      className: `gmh-btn ${inline ? "gmh-btn--inline" : ""} ${extraClass}`.trim()
+    });
+
     const renderIdle = (asGif) => {
-      btn.classList.remove("gmh-btn--loading", "gmh-btn--success", "gmh-btn--error");
       btn.classList.toggle("gmh-btn--gif", Boolean(asGif));
-      btn.title = asGif
-        ? "Download as GIF (GamiMediaHarvester)"
-        : "Download Video (Shift+Click to save as GIF)";
-      btn.innerHTML = asGif
-        ? `${ICONS.download}<span class="gmh-badge">GIF</span>`
-        : `${ICONS.download}<span>Save</span>`;
+      btn.title = asGif ? "Download as GIF (GamiMediaHarvester)" : "Download Video (Shift+Click to save as GIF)";
+      setBtnState(btn, "", "download", asGif ? `<span class="gmh-badge">GIF</span>` : `<span>Save</span>`);
     };
 
-    renderIdle(initialInfo && initialInfo.asGif);
+    renderIdle(getMediaInfo()?.asGif);
 
     btn.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
 
       const info = getMediaInfo();
-      if (!info || !info.url) {
-        showToast("Could not detect post URL for this media.", "error");
-        return;
-      }
+      if (!info?.url) return showToast("Could not detect post URL for this media.", "error");
 
       const asGif = Boolean(info.asGif || event.shiftKey);
-      btn.classList.remove("gmh-btn--success", "gmh-btn--error");
-      btn.classList.add("gmh-btn--loading");
-      btn.innerHTML = `${ICONS.spinner}<span>${asGif ? "GIF…" : "Saving…"}</span>`;
+      setBtnState(btn, "loading", "spinner", `<span>${asGif ? "GIF…" : "Saving…"}</span>`);
 
-      chrome.runtime.sendMessage(
-        {
-          type: "GMH_DOWNLOAD",
-          payload: {
-            url: info.url,
-            asGif,
-            site
-          }
-        },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            btn.classList.remove("gmh-btn--loading");
-            btn.classList.add("gmh-btn--error");
-            btn.innerHTML = `${ICONS.error}<span>Error</span>`;
-            showToast(chrome.runtime.lastError.message, "error", 5000);
-            setTimeout(() => renderIdle(info.asGif), 2500);
-            return;
-          }
-
-          if (!response || !response.ok) {
-            btn.classList.remove("gmh-btn--loading");
-            btn.classList.add("gmh-btn--error");
-            btn.innerHTML = `${ICONS.error}<span>Error</span>`;
-            showToast((response && response.error) || "Download failed.", "error", 5500);
-            setTimeout(() => renderIdle(info.asGif), 2800);
-            return;
-          }
-
-          btn.classList.remove("gmh-btn--loading");
-          btn.classList.add("gmh-btn--success");
-          btn.innerHTML = `${ICONS.check}<span>${response.cached ? "Cached" : "Saved"}</span>`;
-
-          const sizeLabel = formatSize(response.sizeBytes);
-          const tag = response.asGif ? "GIF" : "Video";
-          const cacheNote = response.cached ? " (from server cache)" : "";
-          showToast(
-            `${tag} saved${cacheNote}: ${response.filename}${sizeLabel ? ` (${sizeLabel})` : ""}`,
-            "success",
-            3500
-          );
-
-          setTimeout(() => renderIdle(info.asGif), 2200);
+      chrome.runtime.sendMessage({ type: "GMH_DOWNLOAD", payload: { url: info.url, asGif, site } }, (res) => {
+        const err = chrome.runtime.lastError?.message || (!res?.ok && (res?.error || "Download failed."));
+        if (err) {
+          setBtnState(btn, "error", "error", `<span>Error</span>`);
+          showToast(err, "error", 5000);
+          return setTimeout(() => renderIdle(info.asGif), 2600);
         }
-      );
+
+        setBtnState(btn, "success", "check", `<span>${res.cached ? "Cached" : "Saved"}</span>`);
+        const size = formatSize(res.sizeBytes);
+        showToast(
+          `${res.asGif ? "GIF" : "Video"} saved${res.cached ? " (from server cache)" : ""}: ${res.filename}${size ? ` (${size})` : ""}`,
+          "success"
+        );
+        setTimeout(() => renderIdle(info.asGif), 2200);
+      });
     });
 
     return btn;
   }
 
-  /**
-   * Runs scanFn initially and throttles subsequent runs on DOM mutations.
-   */
+  function attachOverlay(host, opts) {
+    host.classList.add("gmh-overlay-anchor");
+    host.appendChild(createDownloadButton({ ...opts, extraClass: "gmh-overlay-btn" }));
+  }
+
   function observeDOM(scanFn) {
     let scheduled = false;
     const schedule = () => {
@@ -130,14 +99,9 @@
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        try {
-          scanFn();
-        } catch (err) {
-          console.error("[GamiMediaHarvester] scan error:", err);
-        }
+        try { scanFn(); } catch (err) { console.error("[GamiMediaHarvester]", err); }
       });
     };
-
     schedule();
     const observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -145,7 +109,11 @@
   }
 
   window.GMH = {
+    MARKER: "data-gmh-injected",
+    cleanUrl: (u) => u.split("?")[0],
+    hasGifBadge,
     createDownloadButton,
+    attachOverlay,
     observeDOM,
     showToast
   };

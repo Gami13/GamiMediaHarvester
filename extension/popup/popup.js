@@ -1,149 +1,111 @@
-const DEFAULT_SETTINGS = {
-  serverUrl: "http://127.0.0.1:8080",
-  apiKey: "",
-  saveSubfolder: "GamiMediaHarvester"
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  pill: $("status-pill"),
+  detail: $("status-detail"),
+  url: $("server-url"),
+  key: $("api-key"),
+  folder: $("save-subfolder"),
+  feedback: $("save-feedback"),
+  list: $("cache-list")
 };
 
-const statusPill = document.getElementById("status-pill");
-const statusDetail = document.getElementById("status-detail");
-const serverUrlInput = document.getElementById("server-url");
-const apiKeyInput = document.getElementById("api-key");
-const saveSubfolderInput = document.getElementById("save-subfolder");
-const saveBtn = document.getElementById("save-btn");
-const saveFeedback = document.getElementById("save-feedback");
-const refreshBtn = document.getElementById("refresh-btn");
-const cacheList = document.getElementById("cache-list");
-
-function formatSize(bytes) {
-  const n = Number(bytes || 0);
+const formatSize = (b) => {
+  const n = Number(b || 0);
   if (n <= 0) return "";
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
+  return n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+};
 
-function sendMessage(msg) {
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage(msg, (resp) => {
-      if (chrome.runtime.lastError) {
-        resolve({ ok: false, error: chrome.runtime.lastError.message });
-      } else {
-        resolve(resp || { ok: false, error: "No response" });
-      }
-    });
-  });
+const send = (msg) =>
+  new Promise((resolve) =>
+    chrome.runtime.sendMessage(msg, (r) =>
+      resolve(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : r || { ok: false, error: "No response" })
+    )
+  );
+
+function renderEmpty(text) {
+  els.list.innerHTML = "";
+  els.list.appendChild(Object.assign(document.createElement("li"), { className: "empty", textContent: text }));
 }
 
 async function checkHealth() {
-  statusPill.className = "pill pill--checking";
-  statusPill.textContent = "Checking…";
+  els.pill.className = "pill pill--checking";
+  els.pill.textContent = "Checking…";
 
-  const res = await sendMessage({ type: "GMH_HEALTH" });
+  const res = await send({ type: "GMH_HEALTH" });
   if (!res.ok) {
-    statusPill.className = "pill pill--offline";
-    statusPill.textContent = "Offline";
-    statusDetail.textContent = res.error || "Cannot connect to server";
+    els.pill.className = "pill pill--offline";
+    els.pill.textContent = "Offline";
+    els.detail.textContent = res.error || "Cannot connect to server";
     return false;
   }
 
   const d = res.data;
-  statusPill.className = "pill pill--online";
-  statusPill.textContent = `v${d.version || "0.1.0"}`;
-  const cookiesNote = d.cookiesConfigured ? "cookies on" : "no cookies";
-  statusDetail.textContent = `yt-dlp ${d.ytDlpVersion || "?"} • ${d.cacheItems || 0} cached • ${cookiesNote}`;
+  els.pill.className = "pill pill--online";
+  els.pill.textContent = `v${d.version || "0.1.0"}`;
+  els.detail.textContent = `yt-dlp ${d.ytDlpVersion || "?"} • ${d.cacheItems || 0} cached • ${d.cookiesConfigured ? "cookies on" : "no cookies"}`;
   return true;
 }
 
 async function loadCache() {
-  const res = await sendMessage({ type: "GMH_LIST_CACHE" });
-  cacheList.innerHTML = "";
+  const res = await send({ type: "GMH_LIST_CACHE" });
+  if (!res.ok) return renderEmpty(res.error || "Could not load cache.");
 
-  if (!res.ok) {
-    const li = document.createElement("li");
-    li.className = "empty";
-    li.textContent = res.error || "Could not load cache.";
-    cacheList.appendChild(li);
-    return;
-  }
+  const items = res.data?.items || [];
+  if (!items.length) return renderEmpty("No cached downloads yet.");
 
-  const items = (res.data && res.data.items) || [];
-  if (items.length === 0) {
-    const li = document.createElement("li");
-    li.className = "empty";
-    li.textContent = "No cached downloads yet.";
-    cacheList.appendChild(li);
-    return;
-  }
-
+  els.list.innerHTML = "";
   for (const item of items) {
-    const li = document.createElement("li");
-    li.className = "cache-item";
+    const li = Object.assign(document.createElement("li"), { className: "cache-item" });
+    const meta = Object.assign(document.createElement("div"), { className: "cache-meta" });
+    meta.append(
+      Object.assign(document.createElement("div"), { className: "cache-name", textContent: item.filename, title: item.filename }),
+      Object.assign(document.createElement("div"), { className: "cache-sub" })
+    );
+    meta.lastChild.append(
+      Object.assign(document.createElement("span"), {
+        className: `tag ${item.asGif ? "tag--gif" : "tag--video"}`,
+        textContent: item.asGif ? "GIF" : "MP4"
+      }),
+      document.createTextNode(`${item.site || "media"} • ${formatSize(item.sizeBytes)}`)
+    );
 
-    const meta = document.createElement("div");
-    meta.className = "cache-meta";
-
-    const name = document.createElement("div");
-    name.className = "cache-name";
-    name.textContent = item.filename;
-    name.title = item.filename;
-
-    const sub = document.createElement("div");
-    sub.className = "cache-sub";
-    const tag = document.createElement("span");
-    tag.className = `tag ${item.asGif ? "tag--gif" : "tag--video"}`;
-    tag.textContent = item.asGif ? "GIF" : "MP4";
-    sub.appendChild(tag);
-    sub.appendChild(document.createTextNode(`${item.site || "media"} • ${formatSize(item.sizeBytes)}`));
-
-    meta.appendChild(name);
-    meta.appendChild(sub);
-
-    const dlBtn = document.createElement("button");
-    dlBtn.type = "button";
-    dlBtn.className = "btn btn--ghost";
-    dlBtn.textContent = "Save";
-    dlBtn.addEventListener("click", async () => {
-      dlBtn.textContent = "…";
-      await sendMessage({ type: "GMH_REDOWNLOAD", payload: item });
-      dlBtn.textContent = "Done";
-      setTimeout(() => (dlBtn.textContent = "Save"), 1200);
+    const btn = Object.assign(document.createElement("button"), { type: "button", className: "btn btn--ghost", textContent: "Save" });
+    btn.addEventListener("click", async () => {
+      btn.textContent = "…";
+      await send({ type: "GMH_REDOWNLOAD", payload: item });
+      btn.textContent = "Done";
+      setTimeout(() => (btn.textContent = "Save"), 1200);
     });
 
-    li.appendChild(meta);
-    li.appendChild(dlBtn);
-    cacheList.appendChild(li);
+    li.append(meta, btn);
+    els.list.appendChild(li);
   }
 }
 
-async function init() {
-  const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
-  serverUrlInput.value = settings.serverUrl || DEFAULT_SETTINGS.serverUrl;
-  apiKeyInput.value = settings.apiKey || "";
-  saveSubfolderInput.value = settings.saveSubfolder || DEFAULT_SETTINGS.saveSubfolder;
-
-  const online = await checkHealth();
-  if (online) {
-    await loadCache();
-  }
+async function refresh() {
+  if (await checkHealth()) await loadCache();
 }
 
-saveBtn.addEventListener("click", async () => {
+$("save-btn").addEventListener("click", async () => {
   await chrome.storage.sync.set({
-    serverUrl: serverUrlInput.value.trim() || DEFAULT_SETTINGS.serverUrl,
-    apiKey: apiKeyInput.value.trim(),
-    saveSubfolder: saveSubfolderInput.value.trim()
+    serverUrl: els.url.value.trim() || "http://127.0.0.1:8080",
+    apiKey: els.key.value.trim(),
+    saveSubfolder: els.folder.value.trim()
   });
-  saveFeedback.textContent = "Saved!";
-  setTimeout(() => (saveFeedback.textContent = ""), 2000);
+  els.feedback.textContent = "Saved!";
+  setTimeout(() => (els.feedback.textContent = ""), 2000);
+  await refresh();
+});
 
-  const online = await checkHealth();
-  if (online) {
-    await loadCache();
+$("refresh-btn").addEventListener("click", refresh);
+
+(async () => {
+  const { data: s } = await send({ type: "GMH_SETTINGS" });
+  if (s) {
+    els.url.value = s.serverUrl;
+    els.key.value = s.apiKey;
+    els.folder.value = s.saveSubfolder;
   }
-});
-
-refreshBtn.addEventListener("click", async () => {
-  await checkHealth();
-  await loadCache();
-});
-
-init();
+  await refresh();
+})();

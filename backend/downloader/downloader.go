@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"mime"
 	"net/url"
 	"os"
 	"os/exec"
@@ -22,6 +22,12 @@ import (
 var (
 	ErrInvalidURL      = errors.New("invalid media URL")
 	ErrUnsupportedSite = errors.New("unsupported website (supported: twitter/x, reddit, instagram)")
+
+	nonSafeRe      = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+	trackingParams = map[string]struct{}{
+		"s": {}, "t": {}, "igsh": {}, "igshid": {}, "fbclid": {},
+		"ref": {}, "ref_src": {}, "ref_url": {}, "share_id": {}, "rdt": {},
+	}
 )
 
 // Request specifies a media download job.
@@ -46,19 +52,12 @@ type Engine struct {
 
 // New creates a new Engine.
 func New(cfg config.Configuration, store *cache.Store) *Engine {
-	return &Engine{
-		cfg:   cfg,
-		store: store,
-	}
+	return &Engine{cfg: cfg, store: store}
 }
 
 // NormalizeAndValidate parses, validates, and normalizes a media URL.
 func NormalizeAndValidate(rawURL string, allowAnyDomain bool) (string, string, error) {
-	trimmed := strings.TrimSpace(rawURL)
-	if trimmed == "" {
-		return "", "", ErrInvalidURL
-	}
-	u, err := url.Parse(trimmed)
+	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", "", ErrInvalidURL
 	}
@@ -88,47 +87,44 @@ func NormalizeAndValidate(rawURL string, allowAnyDomain bool) (string, string, e
 	q := u.Query()
 	for k := range q {
 		lk := strings.ToLower(k)
-		if strings.HasPrefix(lk, "utm_") ||
-			lk == "s" || lk == "t" ||
-			lk == "igsh" || lk == "igshid" ||
-			lk == "fbclid" || lk == "ref" ||
-			lk == "ref_src" || lk == "ref_url" ||
-			lk == "share_id" || lk == "rdt" {
+		if _, drop := trackingParams[lk]; drop || strings.HasPrefix(lk, "utm_") {
 			q.Del(k)
 		}
 	}
 	u.RawQuery = q.Encode()
 	u.Path = strings.TrimRight(u.Path, "/")
-
 	return u.String(), site, nil
 }
 
 func detectSite(host string) string {
 	switch {
-	case host == "twitter.com" || strings.HasSuffix(host, ".twitter.com"),
-		host == "x.com" || strings.HasSuffix(host, ".x.com"),
-		host == "vxtwitter.com" || host == "fxtwitter.com":
+	case hasDomain(host, "twitter.com", "x.com", "vxtwitter.com", "fxtwitter.com"):
 		return "twitter"
-	case host == "reddit.com" || strings.HasSuffix(host, ".reddit.com"),
-		host == "redd.it" || strings.HasSuffix(host, ".redd.it"),
-		host == "redgifs.com" || strings.HasSuffix(host, ".redgifs.com"):
+	case hasDomain(host, "reddit.com", "redd.it", "redgifs.com"):
 		return "reddit"
-	case host == "instagram.com" || strings.HasSuffix(host, ".instagram.com"),
-		host == "instagr.am":
+	case hasDomain(host, "instagram.com", "instagr.am"):
 		return "instagram"
 	default:
 		return ""
 	}
 }
 
+func hasDomain(host string, domains ...string) bool {
+	for _, d := range domains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
 // Download fetches media via yt-dlp (or returns a cached entry) and converts to GIF when requested.
 func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
-	normalizedURL, detectedSite, err := NormalizeAndValidate(req.URL, e.cfg.AllowAnyDomain)
+	normalizedURL, site, err := NormalizeAndValidate(req.URL, e.cfg.AllowAnyDomain)
 	if err != nil {
 		return nil, err
 	}
-	site := detectedSite
-	if req.Site != "" && detectedSite == "other" {
+	if req.Site != "" && site == "other" {
 		site = sanitizeToken(req.Site)
 	}
 
@@ -137,11 +133,7 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 	defer unlock()
 
 	if entry, mediaPath, err := e.store.Get(ctx, id); err == nil {
-		return &Result{
-			Entry:     *entry,
-			MediaPath: mediaPath,
-			Cached:    true,
-		}, nil
+		return &Result{Entry: *entry, MediaPath: mediaPath, Cached: true}, nil
 	}
 
 	tmpDir, err := os.MkdirTemp(e.store.Dir(), "job-*")
@@ -150,42 +142,39 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	downloadedPath, meta, err := e.runYtDlp(ctx, normalizedURL, tmpDir, req.AsGIF)
+	finalPath, meta, err := e.runYtDlp(ctx, normalizedURL, tmpDir, req.AsGIF)
 	if err != nil {
 		return nil, err
 	}
 
-	finalPath := downloadedPath
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(downloadedPath)), ".")
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(finalPath)), ".")
 	isGIF := ext == "gif"
 
 	if req.AsGIF && !isGIF {
 		gifPath := filepath.Join(tmpDir, "converted.gif")
-		if err := e.convertToGIF(ctx, downloadedPath, gifPath); err != nil {
+		if err := e.convertToGIF(ctx, finalPath, gifPath); err != nil {
 			return nil, err
 		}
-		finalPath = gifPath
-		ext = "gif"
-		isGIF = true
+		finalPath, ext, isGIF = gifPath, "gif", true
 	}
-
 	if ext == "" {
-		if isGIF {
-			ext = "gif"
-		} else {
-			ext = "mp4"
-		}
+		ext = "mp4"
 	}
 
 	storedName := fmt.Sprintf("%s.%s", id, ext)
 	destPath := filepath.Join(e.store.Dir(), storedName)
-	if err := moveFile(finalPath, destPath); err != nil {
+	if err := os.Rename(finalPath, destPath); err != nil {
 		return nil, fmt.Errorf("store media in cache: %w", err)
 	}
 
 	stat, err := os.Stat(destPath)
 	if err != nil {
 		return nil, fmt.Errorf("stat stored media: %w", err)
+	}
+
+	contentType := mime.TypeByExtension("." + ext)
+	if contentType == "" {
+		contentType = "application/octet-stream"
 	}
 
 	entry := cache.Entry{
@@ -196,22 +185,16 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 		Title:         meta.Title,
 		Filename:      buildFilename(site, meta, id, ext),
 		StoredFile:    storedName,
-		ContentType:   contentTypeForExt(ext),
+		ContentType:   contentType,
 		SizeBytes:     stat.Size(),
 		AsGIF:         isGIF,
 		CreatedAt:     time.Now().UTC(),
 	}
-
 	if err := e.store.Put(ctx, entry); err != nil {
 		_ = os.Remove(destPath)
 		return nil, err
 	}
-
-	return &Result{
-		Entry:     entry,
-		MediaPath: destPath,
-		Cached:    false,
-	}, nil
+	return &Result{Entry: entry, MediaPath: destPath, Cached: false}, nil
 }
 
 type ytDlpMeta struct {
@@ -219,207 +202,121 @@ type ytDlpMeta struct {
 	Title      string `json:"title"`
 	Uploader   string `json:"uploader"`
 	UploaderID string `json:"uploader_id"`
-	Ext        string `json:"ext"`
+	Filename   string `json:"filename"`
+	Fallback   string `json:"_filename"`
 }
 
 func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bool) (string, ytDlpMeta, error) {
-	outputTemplate := filepath.Join(tmpDir, "media.%(ext)s")
 	args := []string{
-		"--no-playlist",
-		"--no-warnings",
-		"--no-progress",
-		"--write-info-json",
-		"--restrict-filenames",
-		"-o", outputTemplate,
+		"--no-playlist", "--no-warnings", "--no-progress", "--no-simulate",
+		"--print-json", "--restrict-filenames",
+		"-o", filepath.Join(tmpDir, "media.%(ext)s"),
 	}
-
 	if asGIF {
 		args = append(args, "-f", "bestvideo[ext=mp4]/best[ext=mp4]/best")
 	} else {
 		args = append(args, "-f", "bv*+ba/b", "--merge-output-format", "mp4")
 	}
-
 	if e.cfg.CookiesFile != "" {
 		args = append(args, "--cookies", e.cfg.CookiesFile)
 	} else if e.cfg.CookiesFromBrowser != "" {
 		args = append(args, "--cookies-from-browser", e.cfg.CookiesFromBrowser)
 	}
-
 	if e.cfg.FFmpegPath != "" && e.cfg.FFmpegPath != "ffmpeg" {
 		args = append(args, "--ffmpeg-location", e.cfg.FFmpegPath)
 	}
-
 	args = append(args, mediaURL)
 
-	cmd := exec.CommandContext(ctx, e.cfg.YtDlpPath, args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		errMsg := strings.TrimSpace(stderr.String())
-		if errMsg == "" {
-			errMsg = err.Error()
-		}
-		return "", ytDlpMeta{}, fmt.Errorf("yt-dlp failed: %s", errMsg)
-	}
-
-	entries, err := os.ReadDir(tmpDir)
+	stdout, err := runCmd(ctx, e.cfg.YtDlpPath, args...)
 	if err != nil {
-		return "", ytDlpMeta{}, fmt.Errorf("read temp dir: %w", err)
+		return "", ytDlpMeta{}, fmt.Errorf("yt-dlp failed: %w", err)
 	}
 
-	var mediaPath string
 	var meta ytDlpMeta
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		fullPath := filepath.Join(tmpDir, name)
-		if strings.HasSuffix(name, ".info.json") {
-			if raw, err := os.ReadFile(fullPath); err == nil {
-				_ = json.Unmarshal(raw, &meta)
-			}
-			continue
-		}
-		if strings.HasPrefix(name, "media.") && !strings.HasSuffix(name, ".part") && !strings.HasSuffix(name, ".ytdl") {
-			mediaPath = fullPath
-		}
-	}
+	_ = json.Unmarshal(bytes.TrimSpace(stdout), &meta)
 
-	if mediaPath == "" {
-		return "", ytDlpMeta{}, errors.New("yt-dlp completed but no media file was produced")
+	// Prefer the exact final path reported by yt-dlp, falling back to media.* in tmpDir.
+	for _, candidate := range []string{meta.Filename, meta.Fallback} {
+		if candidate != "" {
+			if _, err := os.Stat(candidate); err == nil {
+				return candidate, meta, nil
+			}
+		}
 	}
-	return mediaPath, meta, nil
+	matches, _ := filepath.Glob(filepath.Join(tmpDir, "media.*"))
+	for _, m := range matches {
+		if !strings.HasSuffix(m, ".part") && !strings.HasSuffix(m, ".ytdl") {
+			return m, meta, nil
+		}
+	}
+	return "", meta, errors.New("yt-dlp completed but no media file was produced")
 }
 
 func (e *Engine) convertToGIF(ctx context.Context, inputPath, outputPath string) error {
-	fps := e.cfg.GifFPS
-	if fps <= 0 {
-		fps = 15
-	}
-	maxWidth := e.cfg.GifMaxWidth
-	if maxWidth <= 0 {
-		maxWidth = 720
-	}
-
 	vf := fmt.Sprintf(
 		"fps=%d,scale='min(%d,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
-		fps, maxWidth,
+		e.cfg.GifFPS, e.cfg.GifMaxWidth,
 	)
-
-	args := []string{
-		"-y",
-		"-v", "error",
-		"-i", inputPath,
-		"-vf", vf,
-		"-loop", "0",
-		outputPath,
-	}
-
-	cmd := exec.CommandContext(ctx, e.cfg.FFmpegPath, args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		errMsg := strings.TrimSpace(stderr.String())
-		if errMsg == "" {
-			errMsg = err.Error()
-		}
-		return fmt.Errorf("ffmpeg gif conversion failed: %s", errMsg)
+	if _, err := runCmd(ctx, e.cfg.FFmpegPath, "-y", "-v", "error", "-i", inputPath, "-vf", vf, "-loop", "0", outputPath); err != nil {
+		return fmt.Errorf("ffmpeg gif conversion failed: %w", err)
 	}
 	return nil
 }
 
 // ToolVersions probes yt-dlp and ffmpeg versions for health diagnostics.
-func (e *Engine) ToolVersions(ctx context.Context) (ytDlpVer string, ffmpegVer string) {
+func (e *Engine) ToolVersions(ctx context.Context) (ytDlpVer, ffmpegVer string) {
 	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	if out, err := exec.CommandContext(probeCtx, e.cfg.YtDlpPath, "--version").Output(); err == nil {
+	if out, err := runCmd(probeCtx, e.cfg.YtDlpPath, "--version"); err == nil {
 		ytDlpVer = strings.TrimSpace(string(out))
 	} else {
 		ytDlpVer = "unavailable"
 	}
-
-	if out, err := exec.CommandContext(probeCtx, e.cfg.FFmpegPath, "-version").Output(); err == nil {
-		line := strings.SplitN(strings.TrimSpace(string(out)), "\n", 2)[0]
-		ffmpegVer = strings.TrimSpace(line)
+	if out, err := runCmd(probeCtx, e.cfg.FFmpegPath, "-version"); err == nil {
+		ffmpegVer, _, _ = strings.Cut(strings.TrimSpace(string(out)), "\n")
 	} else {
 		ffmpegVer = "unavailable"
 	}
 	return ytDlpVer, ffmpegVer
 }
 
-var nonSafeRe = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+func runCmd(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, bin, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return nil, errors.New(msg)
+		}
+		return nil, err
+	}
+	return stdout.Bytes(), nil
+}
 
 func sanitizeToken(s string) string {
-	s = strings.TrimSpace(s)
-	s = nonSafeRe.ReplaceAllString(s, "_")
-	s = strings.Trim(s, "_-")
+	s = strings.Trim(nonSafeRe.ReplaceAllString(strings.TrimSpace(s), "_"), "_-")
 	if len(s) > 40 {
-		s = s[:40]
+		return s[:40]
 	}
 	return s
 }
 
 func buildFilename(site string, meta ytDlpMeta, fallbackID, ext string) string {
-	parts := []string{}
+	parts := make([]string, 0, 3)
 	if s := sanitizeToken(site); s != "" {
 		parts = append(parts, s)
 	}
-	author := sanitizeToken(meta.UploaderID)
-	if author == "" {
-		author = sanitizeToken(meta.Uploader)
-	}
-	if author != "" {
+	if author := sanitizeToken(meta.UploaderID); author != "" {
+		parts = append(parts, author)
+	} else if author := sanitizeToken(meta.Uploader); author != "" {
 		parts = append(parts, author)
 	}
-	mediaID := sanitizeToken(meta.ID)
-	if mediaID == "" {
-		mediaID = fallbackID[:12]
+	if mediaID := sanitizeToken(meta.ID); mediaID != "" {
+		parts = append(parts, mediaID)
+	} else {
+		parts = append(parts, fallbackID[:12])
 	}
-	parts = append(parts, mediaID)
 	return strings.Join(parts, "_") + "." + ext
-}
-
-func contentTypeForExt(ext string) string {
-	switch strings.ToLower(ext) {
-	case "gif":
-		return "image/gif"
-	case "mp4", "m4v":
-		return "video/mp4"
-	case "webm":
-		return "video/webm"
-	case "mov":
-		return "video/quicktime"
-	default:
-		return "application/octet-stream"
-	}
-}
-
-func moveFile(src, dst string) error {
-	if err := os.Rename(src, dst); err == nil {
-		return nil
-	}
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-
-	if _, err := io.Copy(out, in); err != nil {
-		_ = os.Remove(dst)
-		return err
-	}
-	if err := out.Close(); err != nil {
-		_ = os.Remove(dst)
-		return err
-	}
-	_ = os.Remove(src)
-	return nil
 }

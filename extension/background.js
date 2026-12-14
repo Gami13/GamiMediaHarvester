@@ -7,22 +7,17 @@ const DEFAULT_SETTINGS = {
 const SERVICE_PREFIX = "/harvester.v1.HarvesterService";
 
 async function getSettings() {
-  const stored = await chrome.storage.sync.get(DEFAULT_SETTINGS);
+  const s = await chrome.storage.sync.get(DEFAULT_SETTINGS);
   return {
-    serverUrl: (stored.serverUrl || DEFAULT_SETTINGS.serverUrl).replace(/\/+$/, ""),
-    apiKey: (stored.apiKey || "").trim(),
-    saveSubfolder: (stored.saveSubfolder || "").trim().replace(/^\/+|\/+$/g, "")
+    serverUrl: (s.serverUrl || DEFAULT_SETTINGS.serverUrl).replace(/\/+$/, ""),
+    apiKey: (s.apiKey || "").trim(),
+    saveSubfolder: (s.saveSubfolder || "").trim().replace(/^\/+|\/+$/g, "")
   };
 }
 
-async function callConnectRPC(procedure, body = {}) {
+async function callRPC(procedure, body = {}) {
   const { serverUrl, apiKey } = await getSettings();
-  const headers = {
-    "Content-Type": "application/json"
-  };
-  if (apiKey) {
-    headers["Authorization"] = `Bearer ${apiKey}`;
-  }
+  const headers = { "Content-Type": "application/json", ...(apiKey && { Authorization: `Bearer ${apiKey}` }) };
 
   let resp;
   try {
@@ -35,91 +30,50 @@ async function callConnectRPC(procedure, body = {}) {
     throw new Error(`Cannot reach GamiMediaHarvester server at ${serverUrl}. Is it running?`);
   }
 
-  let data;
-  try {
-    data = await resp.json();
-  } catch {
-    throw new Error(`Server returned HTTP ${resp.status}`);
-  }
-
-  if (!resp.ok) {
-    throw new Error(data.message || data.error || `Server error (HTTP ${resp.status})`);
-  }
-
+  const data = await resp.json().catch(() => null);
+  if (!resp.ok) throw new Error(data?.message || data?.error || `Server error (HTTP ${resp.status})`);
   return data;
 }
 
-async function triggerBrowserDownload(item) {
+async function triggerDownload(item) {
   const { serverUrl, apiKey, saveSubfolder } = await getSettings();
-  const fileUrl = new URL(item.downloadUrl, serverUrl);
-  if (apiKey) {
-    fileUrl.searchParams.set("api_key", apiKey);
-  }
-
-  const targetFilename = saveSubfolder
-    ? `${saveSubfolder}/${item.filename}`
-    : item.filename;
+  const url = new URL(item.downloadUrl, serverUrl);
+  if (apiKey) url.searchParams.set("api_key", apiKey);
 
   await chrome.downloads.download({
-    url: fileUrl.toString(),
-    filename: targetFilename,
+    url: url.toString(),
+    filename: saveSubfolder ? `${saveSubfolder}/${item.filename}` : item.filename,
     saveAs: false
   });
 }
 
-async function handleDownloadRequest(payload) {
-  const data = await callConnectRPC("DownloadMedia", {
-    url: payload.url,
-    asGif: Boolean(payload.asGif),
-    site: payload.site || ""
-  });
-
-  const item = data.item;
-  if (!item || !item.downloadUrl) {
-    throw new Error("Server returned an empty media item.");
+const HANDLERS = {
+  GMH_SETTINGS: () => getSettings(),
+  GMH_HEALTH: () => callRPC("Health"),
+  GMH_LIST_CACHE: () => callRPC("ListCache", { limit: 15 }),
+  GMH_REDOWNLOAD: (item) => triggerDownload(item),
+  GMH_DOWNLOAD: async (payload) => {
+    const { item } = await callRPC("DownloadMedia", {
+      url: payload.url,
+      asGif: Boolean(payload.asGif),
+      site: payload.site || ""
+    });
+    if (!item?.downloadUrl) throw new Error("Server returned an empty media item.");
+    await triggerDownload(item);
+    return {
+      filename: item.filename,
+      cached: Boolean(item.cached),
+      asGif: Boolean(item.asGif),
+      sizeBytes: Number(item.sizeBytes || 0)
+    };
   }
+};
 
-  await triggerBrowserDownload(item);
-
-  return {
-    ok: true,
-    filename: item.filename,
-    cached: Boolean(item.cached),
-    asGif: Boolean(item.asGif),
-    sizeBytes: Number(item.sizeBytes || 0)
-  };
-}
-
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!message || !message.type) return false;
-
-  if (message.type === "GMH_DOWNLOAD") {
-    handleDownloadRequest(message.payload)
-      .then((result) => sendResponse(result))
-      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
-    return true;
-  }
-
-  if (message.type === "GMH_HEALTH") {
-    callConnectRPC("Health", {})
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
-    return true;
-  }
-
-  if (message.type === "GMH_LIST_CACHE") {
-    callConnectRPC("ListCache", { limit: 15 })
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
-    return true;
-  }
-
-  if (message.type === "GMH_REDOWNLOAD") {
-    triggerBrowserDownload(message.payload)
-      .then(() => sendResponse({ ok: true }))
-      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
-    return true;
-  }
-
-  return false;
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  const fn = msg?.type && HANDLERS[msg.type];
+  if (!fn) return false;
+  Promise.resolve(fn(msg.payload))
+    .then((data) => sendResponse({ ok: true, data, ...(data && typeof data === "object" ? data : {}) }))
+    .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+  return true;
 });
