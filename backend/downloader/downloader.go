@@ -218,6 +218,9 @@ func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bo
 	} else if e.cfg.CookiesFromBrowser != "" {
 		args = append(args, "--cookies-from-browser", e.cfg.CookiesFromBrowser)
 	}
+	if e.cfg.ProxyURL != "" {
+		args = append(args, "--proxy", e.cfg.ProxyURL)
+	}
 	if e.cfg.FFmpegPath != "" && e.cfg.FFmpegPath != "ffmpeg" {
 		args = append(args, "--ffmpeg-location", e.cfg.FFmpegPath)
 	}

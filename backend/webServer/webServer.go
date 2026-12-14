@@ -21,7 +21,7 @@ import (
 	"github.com/rs/cors"
 )
 
-const Version = "0.2.0"
+const Version = "0.2.1"
 
 // Downloader abstracts the media download engine for testing.
 type Downloader interface {

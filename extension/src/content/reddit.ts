@@ -55,9 +55,15 @@ observeDOM(() => {
 
     const getMediaInfo = () => {
       const p = post.querySelector("shreddit-player, shreddit-player-2");
-      const pGif = Boolean(p && (p.hasAttribute("gif") || p.getAttribute("is-gif") === "true" || isGifUrl(p.getAttribute("src") ?? "")));
+      const pSrc = p?.getAttribute("src") ?? "";
+      const pGif = Boolean(p && (p.hasAttribute("gif") || p.getAttribute("is-gif") === "true" || isGifUrl(pSrc)));
+      // Prefer direct v.redd.it HLS/DASH stream URL to bypass Reddit API IP blocks.
+      const directUrl =
+        /^https?:\/\/v\.redd\.it\//i.test(pSrc) ? pSrc :
+        /^https?:\/\/(v\.redd\.it|([^/]+\.)?redgifs\.com)\//i.test(href) ? href :
+        absUrl(post.getAttribute("permalink"));
       return {
-        url: absUrl(post.getAttribute("permalink")),
+        url: directUrl,
         asGif: type === "gif" || pGif || isGifUrl(href) || Boolean(post.querySelector(".gif-badge, [data-testid='gif-badge']"))
       };
     };

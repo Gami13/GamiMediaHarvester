@@ -27,6 +27,7 @@ type Configuration struct {
 	FFmpegPath         string     `env:"FFMPEG_PATH" envDefault:"ffmpeg"`
 	CookiesFromBrowser string     `env:"COOKIES_FROM_BROWSER"`
 	CookiesFile        string     `env:"COOKIES_FILE"`
+	ProxyURL           string     `env:"PROXY_URL"`
 	GifFPS             int        `env:"GIF_FPS" envDefault:"15"`
 	GifMaxWidth        int        `env:"GIF_MAX_WIDTH" envDefault:"720"`
 	CacheMaxMB         int        `env:"CACHE_MAX_MB" envDefault:"1024"`
@@ -92,6 +93,7 @@ func Load() (Configuration, error) {
 	cfg.DatabaseSource = fmt.Sprintf("file:%s?%s", filepath.ToSlash(filepath.Join(cfg.StateDir, "database.db")), dbArgs)
 	cfg.CookiesFromBrowser = strings.TrimSpace(cfg.CookiesFromBrowser)
 	cfg.CookiesFile = strings.TrimSpace(cfg.CookiesFile)
+	cfg.ProxyURL = strings.TrimSpace(cfg.ProxyURL)
 	cfg.APIKey = strings.TrimSpace(cfg.APIKey)
 
 	for _, dir := range []string{cfg.StateDir, cfg.LogsDir, cfg.CacheDir} {
