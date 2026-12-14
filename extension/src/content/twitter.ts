@@ -1,5 +1,5 @@
 import { el } from "../shared";
-import { MARKER, cleanUrl, createDownloadButton, hasGifBadge, observeDOM } from "./dom";
+import { cleanUrl, createDownloadButton, hasGifBadge, observeDOM } from "./dom";
 
 const isQuoted = (node: Element, article: Element): boolean => {
   const card = node.closest('[role="link"][tabindex="0"]');
@@ -25,18 +25,26 @@ const isTweetGif = (article: Element): boolean =>
   });
 
 function findMountPoint(article: Element): { target: Element; isMetaRow: boolean } | null {
+  const articleW = article.getBoundingClientRect().width;
+  if (articleW < 100) return null;
+
   // Tweet detail page: right side of the "7:24 AM · Date · Views" metadata row.
   const detailTime = [...article.querySelectorAll("time")].find(
     (t) => !t.closest('[data-testid="User-Name"]') && !isQuoted(t, article)
   );
   if (detailTime) {
-    const minW = article.getBoundingClientRect().width * 0.7;
-    let cur: Element | null = detailTime.parentElement;
-    while (cur && cur !== article) {
-      if (cur.getBoundingClientRect().width >= minW) return { target: cur, isMetaRow: true };
+    let cur: Element | null = (detailTime.closest("a") ?? detailTime).parentElement;
+    let best: Element | null = null;
+    while (cur && cur !== article && !cur.querySelector('[role="group"], video, [data-testid="videoPlayer"]')) {
+      if (cur.tagName === "DIV") {
+        best = cur;
+        if (cur.getBoundingClientRect().width >= articleW * 0.7) return { target: cur, isMetaRow: true };
+      }
       cur = cur.parentElement;
     }
+    if (best) return { target: best, isMetaRow: true };
   }
+
   // Timeline feed fallback: right side of the tweet action bar.
   const bar =
     article.querySelector('[data-testid="bookmark"], [data-testid="like"], [data-testid="reply"]')?.closest('[role="group"]') ??
@@ -45,12 +53,11 @@ function findMountPoint(article: Element): { target: Element; isMetaRow: boolean
 }
 
 observeDOM(() => {
-  for (const article of document.querySelectorAll(`article[data-testid="tweet"]:not([${MARKER}])`)) {
-    if (!ownMedia(article).length) continue;
+  for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
+    if (article.querySelector(".gmh-btn") || !ownMedia(article).length) continue;
     const mount = findMountPoint(article);
     if (!mount) continue;
 
-    article.setAttribute(MARKER, "1");
     const btn = createDownloadButton({
       site: "twitter",
       inline: !mount.isMetaRow,

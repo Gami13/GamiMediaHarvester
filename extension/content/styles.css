@@ -9,7 +9,7 @@
 .gmh-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
 .gmh-wrap { display: inline-flex; align-items: center; margin-left: 4px; }
 .gmh-wrap--right { margin-left: auto; }
-.gmh-x-meta-row { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px; }
+.gmh-x-meta-row { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; gap: 8px; width: 100%; }
 
 .gmh-btn--inline { background: transparent; border-color: transparent; color: inherit; backdrop-filter: none; padding: 0 8px; }
 .gmh-btn--inline:hover { background: rgba(99, 102, 241, 0.16); border-color: rgba(99, 102, 241, 0.35); color: #818cf8; transform: none; }
