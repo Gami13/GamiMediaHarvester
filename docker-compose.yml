@@ -1,15 +1,16 @@
 services:
-  harvester:
+  app:
     build:
       context: .
       dockerfile: Dockerfile
-    image: gami-media-harvester:latest
-    container_name: gami-media-harvester
+    image: ghcr.io/gami13/gamimediaharvester:latest
+    container_name: gamimediaharvester
     ports:
-      - "8080:8080"
+      - "8765:8080"
     environment:
       DATA_DIR: "/data"
       SERVER_ADDR: "0.0.0.0:8080"
+      TZ: "Europe/Warsaw"
       LOG_LEVEL: "INFO"
       CACHE_MAX_MB: "1024"
       CACHE_TTL_HOURS: "168"
