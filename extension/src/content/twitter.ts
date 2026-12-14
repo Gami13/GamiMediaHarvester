@@ -62,7 +62,7 @@ observeDOM(() => {
 
     const btn = createDownloadButton({
       site: "twitter",
-      inline: !mount.isMetaRow,
+      inline: true,
       getMediaInfo: () => ({ url: extractTweetUrl(article), asGif: isTweetGif(article) })
     });
 

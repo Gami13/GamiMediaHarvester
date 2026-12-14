@@ -34,7 +34,7 @@ export function createDownloadButton({ site, getMediaInfo, inline = false, extra
   const renderIdle = (asGif: boolean) => {
     btn.classList.toggle("gmh-btn--gif", asGif);
     btn.title = asGif ? "Download as GIF (GamiMediaHarvester)" : "Download Video (Shift+Click to save as GIF)";
-    setBtnState(btn, "", "download", asGif ? `<span class="gmh-badge">GIF</span>` : `<span>Save</span>`);
+    setBtnState(btn, "", "download", asGif ? `<span class="gmh-badge">GIF</span>` : "");
   };
 
   renderIdle(getMediaInfo().asGif);
@@ -45,16 +45,16 @@ export function createDownloadButton({ site, getMediaInfo, inline = false, extra
     if (!info.url) return showToast("Could not detect post URL for this media.", "error");
 
     const asGif = info.asGif || event.shiftKey;
-    setBtnState(btn, "loading", "spinner", `<span>${asGif ? "GIF…" : "Saving…"}</span>`);
+    setBtnState(btn, "loading", "spinner", "");
 
     const res = await sendMessage("GMH_DOWNLOAD", { url: info.url, asGif, site });
     if (res.ok) {
       const { cached, asGif: isGif, filename, sizeBytes } = res.data;
       const size = formatSize(sizeBytes);
-      setBtnState(btn, "success", "check", `<span>${cached ? "Cached" : "Saved"}</span>`);
+      setBtnState(btn, "success", "check", "");
       showToast(`${isGif ? "GIF" : "Video"} saved${cached ? " (from server cache)" : ""}: ${filename}${size ? ` (${size})` : ""}`, "success");
     } else {
-      setBtnState(btn, "error", "error", `<span>Error</span>`);
+      setBtnState(btn, "error", "error", "");
       showToast(res.error, "error", 5000);
     }
     setTimeout(() => renderIdle(info.asGif), res.ok ? 2200 : 2600);
