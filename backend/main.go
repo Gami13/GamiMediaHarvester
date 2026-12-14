@@ -42,6 +42,7 @@ func main() {
 	db := must(sql.Open(config.DatabaseDriver, cfg.DatabaseSource))
 	defer db.Close()
 	must(db.Exec(ddl))
+	_, _ = db.Exec(`ALTER TABLE media_cache ADD COLUMN last_accessed_at TEXT NOT NULL DEFAULT ''`)
 	store := must(cache.New(cfg.CacheDir, db))
 
 	engine := downloader.New(cfg, store)
@@ -61,6 +62,29 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	if cfg.CacheMaxBytes() > 0 || cfg.CacheTTL() > 0 {
+		prune := func() {
+			if n, err := store.Prune(ctx, cfg.CacheMaxBytes(), cfg.CacheTTL()); err != nil {
+				slog.Warn("Cache prune failed", slog.Any("error", err))
+			} else if n > 0 {
+				slog.Info("Pruned expired/LRU cache entries", slog.Int("evicted", n))
+			}
+		}
+		prune()
+		go func() {
+			ticker := time.NewTicker(30 * time.Minute)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					prune()
+				}
+			}
+		}()
+	}
 
 	srv := webServer.Start(cfg, store, engine)
 	go func() {

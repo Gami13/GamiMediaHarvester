@@ -68,7 +68,8 @@ func (s *Store) LockKey(id string) func() {
 	return mu.Unlock
 }
 
-// Get retrieves a cached entry if both its SQLite row and media file exist on disk.
+// Get retrieves a cached entry if both its SQLite row and media file exist on disk,
+// and updates its last_accessed_at timestamp for LRU tracking.
 func (s *Store) Get(ctx context.Context, id string) (*Entry, string, error) {
 	if !isValidID(id) {
 		return nil, "", ErrNotFound
@@ -81,7 +82,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Entry, string, error) {
 		return nil, "", fmt.Errorf("query cache entry: %w", err)
 	}
 
-	mediaPath := filepath.Join(s.dir, filepath.Base(entry.StoredFile))
+	mediaPath := s.mediaPath(entry.StoredFile)
 	info, err := os.Stat(mediaPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -91,6 +92,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Entry, string, error) {
 		return nil, "", fmt.Errorf("stat cached media: %w", err)
 	}
 	entry.SizeBytes = info.Size()
+	_, _ = s.db.ExecContext(ctx, `UPDATE media_cache SET last_accessed_at = ? WHERE id = ?`, time.Now().UTC().Format(time.RFC3339Nano), id)
 	return &entry, mediaPath, nil
 }
 
@@ -106,14 +108,15 @@ func (s *Store) Put(ctx context.Context, e Entry) error {
 	if e.AsGIF {
 		asGifInt = 1
 	}
+	now := e.CreatedAt.UTC().Format(time.RFC3339Nano)
 
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO media_cache (`+entryCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO media_cache (`+entryCols+`, last_accessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			title = excluded.title, filename = excluded.filename, stored_file = excluded.stored_file,
 			content_type = excluded.content_type, size_bytes = excluded.size_bytes,
-			as_gif = excluded.as_gif, created_at = excluded.created_at
-	`, e.ID, e.NormalizedURL, e.SourceURL, e.Site, e.Title, e.Filename, e.StoredFile, e.ContentType, e.SizeBytes, asGifInt, e.CreatedAt.UTC().Format(time.RFC3339))
+			as_gif = excluded.as_gif, created_at = excluded.created_at, last_accessed_at = excluded.last_accessed_at
+	`, e.ID, e.NormalizedURL, e.SourceURL, e.Site, e.Title, e.Filename, e.StoredFile, e.ContentType, e.SizeBytes, asGifInt, e.CreatedAt.UTC().Format(time.RFC3339), now)
 	if err != nil {
 		return fmt.Errorf("upsert cache entry: %w", err)
 	}
@@ -129,6 +132,74 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	_ = os.Remove(mediaPath)
 	_, err = s.db.ExecContext(ctx, `DELETE FROM media_cache WHERE id = ?`, entry.ID)
 	return err
+}
+
+// Prune removes entries expired past ttl and LRU-evicts oldest entries until total size <= maxBytes.
+func (s *Store) Prune(ctx context.Context, maxBytes int64, ttl time.Duration) (int, error) {
+	evicted := 0
+	if ttl > 0 {
+		cutoff := time.Now().UTC().Add(-ttl).Format(time.RFC3339Nano)
+		rows, err := s.db.QueryContext(ctx, `
+			SELECT id, stored_file FROM media_cache
+			WHERE COALESCE(NULLIF(last_accessed_at, ''), created_at) < ?
+		`, cutoff)
+		if err != nil {
+			return 0, fmt.Errorf("query expired cache entries: %w", err)
+		}
+		evicted += s.deleteRows(ctx, rows)
+	}
+
+	if maxBytes > 0 {
+		var total int64
+		if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM media_cache`).Scan(&total); err != nil {
+			return evicted, fmt.Errorf("sum cache size: %w", err)
+		}
+		if total > maxBytes {
+			rows, err := s.db.QueryContext(ctx, `
+				SELECT id, stored_file, size_bytes FROM media_cache
+				ORDER BY COALESCE(NULLIF(last_accessed_at, ''), created_at) ASC
+			`)
+			if err != nil {
+				return evicted, fmt.Errorf("query lru cache entries: %w", err)
+			}
+			type victim struct {
+				id, file string
+			}
+			var victims []victim
+			for rows.Next() && total > maxBytes {
+				var v victim
+				var size int64
+				if rows.Scan(&v.id, &v.file, &size) == nil {
+					victims = append(victims, v)
+					total -= size
+				}
+			}
+			rows.Close()
+			for _, v := range victims {
+				_ = os.Remove(s.mediaPath(v.file))
+				_, _ = s.db.ExecContext(ctx, `DELETE FROM media_cache WHERE id = ?`, v.id)
+				evicted++
+			}
+		}
+	}
+	return evicted, nil
+}
+
+func (s *Store) deleteRows(ctx context.Context, rows *sql.Rows) int {
+	type victim struct{ id, file string }
+	var victims []victim
+	for rows.Next() {
+		var v victim
+		if rows.Scan(&v.id, &v.file) == nil {
+			victims = append(victims, v)
+		}
+	}
+	rows.Close()
+	for _, v := range victims {
+		_ = os.Remove(s.mediaPath(v.file))
+		_, _ = s.db.ExecContext(ctx, `DELETE FROM media_cache WHERE id = ?`, v.id)
+	}
+	return len(victims)
 }
 
 // List returns cached entries ordered newest-first.
@@ -148,7 +219,7 @@ func (s *Store) List(ctx context.Context, limit int) ([]Entry, error) {
 		if err != nil {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(s.dir, filepath.Base(entry.StoredFile))); err == nil {
+		if _, err := os.Stat(s.mediaPath(entry.StoredFile)); err == nil {
 			entries = append(entries, entry)
 		}
 	}
@@ -159,6 +230,10 @@ func (s *Store) List(ctx context.Context, limit int) ([]Entry, error) {
 func (s *Store) Count(ctx context.Context) (int64, error) {
 	var count int64
 	return count, s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM media_cache`).Scan(&count)
+}
+
+func (s *Store) mediaPath(storedFile string) string {
+	return filepath.Join(s.dir, filepath.Base(storedFile))
 }
 
 func scanEntry(row interface{ Scan(...any) error }) (Entry, error) {

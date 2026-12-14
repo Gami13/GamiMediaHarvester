@@ -1,6 +1,18 @@
-import { DEFAULT_SETTINGS, type DownloadResult, type HealthData, type MediaItem, type MessageMap, type Settings } from "./shared";
+import type { DownloadMediaRequestJson, DownloadMediaResponseJson, HealthResponseJson, ListCacheResponseJson, MediaItemJson } from "./gen/harvester/v1/harvester_pb";
+import { DEFAULT_SETTINGS, type DownloadResult, type MessageMap, type Settings } from "./shared";
 
 const SERVICE_PREFIX = "/harvester.v1.HarvesterService";
+const SITE_PATTERNS = [
+  "https://twitter.com/*",
+  "https://x.com/*",
+  "https://mobile.twitter.com/*",
+  "https://mobile.x.com/*",
+  "https://www.reddit.com/*",
+  "https://reddit.com/*",
+  "https://old.reddit.com/*",
+  "https://www.instagram.com/*",
+  "https://instagram.com/*"
+];
 
 async function getSettings(): Promise<Settings> {
   const s = (await chrome.storage.sync.get(DEFAULT_SETTINGS)) as Settings;
@@ -32,7 +44,8 @@ async function callRPC<T>(procedure: string, body: Record<string, unknown> = {})
   return data;
 }
 
-async function triggerDownload(item: MediaItem): Promise<void> {
+async function triggerDownload(item: MediaItemJson): Promise<void> {
+  if (!item.downloadUrl || !item.filename) throw new Error("Server returned an incomplete media item.");
   const { serverUrl, apiKey, saveSubfolder } = await getSettings();
   const url = new URL(item.downloadUrl, serverUrl);
   if (apiKey) url.searchParams.set("api_key", apiKey);
@@ -44,26 +57,24 @@ async function triggerDownload(item: MediaItem): Promise<void> {
   });
 }
 
+async function downloadMedia(req: DownloadMediaRequestJson): Promise<DownloadResult> {
+  const { item } = await callRPC<DownloadMediaResponseJson>("DownloadMedia", req as Record<string, unknown>);
+  if (!item?.downloadUrl || !item.filename) throw new Error("Server returned an empty media item.");
+  await triggerDownload(item);
+  return {
+    filename: item.filename,
+    cached: Boolean(item.cached),
+    asGif: Boolean(item.asGif),
+    sizeBytes: Number(item.sizeBytes || 0)
+  };
+}
+
 const HANDLERS: { [K in keyof MessageMap]: (payload: MessageMap[K]["req"]) => Promise<MessageMap[K]["res"]> } = {
   GMH_SETTINGS: () => getSettings(),
-  GMH_HEALTH: () => callRPC<HealthData>("Health"),
-  GMH_LIST_CACHE: () => callRPC<{ items?: MediaItem[] }>("ListCache", { limit: 15 }),
+  GMH_HEALTH: () => callRPC<HealthResponseJson>("Health"),
+  GMH_LIST_CACHE: () => callRPC<ListCacheResponseJson>("ListCache", { limit: 15 }),
   GMH_REDOWNLOAD: (item) => triggerDownload(item),
-  GMH_DOWNLOAD: async (payload): Promise<DownloadResult> => {
-    const { item } = await callRPC<{ item?: MediaItem }>("DownloadMedia", {
-      url: payload.url,
-      asGif: payload.asGif,
-      site: payload.site
-    });
-    if (!item?.downloadUrl) throw new Error("Server returned an empty media item.");
-    await triggerDownload(item);
-    return {
-      filename: item.filename,
-      cached: Boolean(item.cached),
-      asGif: Boolean(item.asGif),
-      sizeBytes: Number(item.sizeBytes || 0)
-    };
-  }
+  GMH_DOWNLOAD: (payload) => downloadMedia({ url: payload.url, asGif: payload.asGif, site: payload.site ?? "" })
 };
 
 chrome.runtime.onMessage.addListener((msg: { type?: keyof MessageMap; payload?: unknown }, _sender, sendResponse) => {
@@ -73,4 +84,30 @@ chrome.runtime.onMessage.addListener((msg: { type?: keyof MessageMap; payload?: 
     .then((data) => sendResponse({ ok: true, data }))
     .catch((err: unknown) => sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }));
   return true;
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "gmh-save",
+      title: "Save with GamiMediaHarvester",
+      contexts: ["page", "link", "video", "image"],
+      documentUrlPatterns: SITE_PATTERNS
+    });
+    chrome.contextMenus.create({
+      id: "gmh-save-gif",
+      title: "Save as GIF (GamiMediaHarvester)",
+      contexts: ["page", "link", "video", "image"],
+      documentUrlPatterns: SITE_PATTERNS
+    });
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId !== "gmh-save" && info.menuItemId !== "gmh-save-gif") return;
+  const targetUrl = info.linkUrl || info.pageUrl;
+  if (!targetUrl) return;
+  void downloadMedia({ url: targetUrl, asGif: info.menuItemId === "gmh-save-gif" }).catch((err) =>
+    console.error("[GamiMediaHarvester] context menu download failed:", err)
+  );
 });

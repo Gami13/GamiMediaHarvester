@@ -3,7 +3,7 @@
   "name": "GamiMediaHarvester",
   "version": "0.1.0",
   "description": "Download videos and GIFs straight from Twitter/X, Reddit, and Instagram via your GamiMediaHarvester Go server.",
-  "permissions": ["downloads", "storage"],
+  "permissions": ["downloads", "storage", "contextMenus"],
   "host_permissions": ["http://localhost/*", "http://127.0.0.1/*", "http://*/*", "https://*/*"],
   "icons": {
     "16": "icons/icon16.png",

@@ -58,6 +58,8 @@ go run .
 | `COOKIES_FILE` | *(empty)* | Path to Netscape `cookies.txt` for `yt-dlp --cookies` |
 | `GIF_FPS` | `15` | Target frame rate for GIF conversion |
 | `GIF_MAX_WIDTH` | `720` | Max pixel width for GIF conversion (aspect ratio preserved) |
+| `CACHE_MAX_MB` | `1024` | Max server disk cache size in MB (`0` disables LRU size eviction) |
+| `CACHE_TTL_HOURS` | `168` | Cache entry TTL in hours (`0` disables TTL eviction) |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated CORS origins |
 
 ### 2. Build & Load the Chrome Extension
@@ -73,11 +75,10 @@ pnpm build
 3. Click **Load unpacked** and select the `extension/` folder.
 4. Click the **GamiMediaHarvester** toolbar icon to verify the server is **Online** (green badge) and customize your server URL, API key, or Downloads subfolder.
 
-### 3. Docker (optional)
+### 3. Docker Compose (optional)
 
 ```sh
-docker build -t gami-media-harvester .
-docker run -p 8080:8080 -v ./data:/data gami-media-harvester
+docker compose up --build
 ```
 
 ## Development

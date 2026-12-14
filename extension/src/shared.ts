@@ -1,33 +1,12 @@
+import type { HealthResponseJson, ListCacheResponseJson, MediaItemJson } from "./gen/harvester/v1/harvester_pb";
+
+export type { HealthResponseJson, ListCacheResponseJson, MediaItemJson };
 export type Site = "twitter" | "reddit" | "instagram";
 
 export interface Settings {
   serverUrl: string;
   apiKey: string;
   saveSubfolder: string;
-}
-
-export interface MediaItem {
-  id: string;
-  filename: string;
-  contentType: string;
-  sizeBytes: string | number;
-  cached?: boolean;
-  asGif?: boolean;
-  site?: string;
-  title?: string;
-  sourceUrl?: string;
-  downloadUrl: string;
-  createdAt?: string;
-}
-
-export interface HealthData {
-  status: string;
-  version: string;
-  ytDlpVersion: string;
-  ffmpegVersion: string;
-  cacheItems: string | number;
-  authRequired: boolean;
-  cookiesConfigured: boolean;
 }
 
 export interface DownloadResult {
@@ -39,10 +18,10 @@ export interface DownloadResult {
 
 export interface MessageMap {
   GMH_SETTINGS: { req: undefined; res: Settings };
-  GMH_HEALTH: { req: undefined; res: HealthData };
-  GMH_LIST_CACHE: { req: undefined; res: { items?: MediaItem[] } };
-  GMH_REDOWNLOAD: { req: MediaItem; res: void };
-  GMH_DOWNLOAD: { req: { url: string; asGif: boolean; site: Site }; res: DownloadResult };
+  GMH_HEALTH: { req: undefined; res: HealthResponseJson };
+  GMH_LIST_CACHE: { req: undefined; res: ListCacheResponseJson };
+  GMH_REDOWNLOAD: { req: MediaItemJson; res: void };
+  GMH_DOWNLOAD: { req: { url: string; asGif: boolean; site?: Site }; res: DownloadResult };
 }
 
 export type MsgResult<T> = { ok: true; data: T } | { ok: false; error: string };

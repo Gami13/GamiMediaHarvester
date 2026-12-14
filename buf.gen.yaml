@@ -9,3 +9,10 @@ plugins:
   - remote: buf.build/connectrpc/go:v1.20.0
     out: backend/gen
     opt: paths=source_relative
+
+  # TypeScript / ES modules (protobuf-es)
+  - remote: buf.build/bufbuild/es
+    out: extension/src/gen
+    opt:
+      - target=ts
+      - json_types=true

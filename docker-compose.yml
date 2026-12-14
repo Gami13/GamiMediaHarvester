@@ -1,0 +1,21 @@
+services:
+  harvester:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gami-media-harvester:latest
+    container_name: gami-media-harvester
+    ports:
+      - "8080:8080"
+    environment:
+      DATA_DIR: "/data"
+      SERVER_ADDR: "0.0.0.0:8080"
+      LOG_LEVEL: "INFO"
+      CACHE_MAX_MB: "1024"
+      CACHE_TTL_HOURS: "168"
+      # API_KEY: "change-me"
+      # COOKIES_FILE: "/data/cookies.txt"
+    volumes:
+      - ./data:/data
+      # - ./cookies.txt:/data/cookies.txt:ro
+    restart: unless-stopped

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -29,6 +30,8 @@ type Configuration struct {
 	CookiesFile        string     `env:"COOKIES_FILE"`
 	GifFPS             int        `env:"GIF_FPS" envDefault:"15"`
 	GifMaxWidth        int        `env:"GIF_MAX_WIDTH" envDefault:"720"`
+	CacheMaxMB         int        `env:"CACHE_MAX_MB" envDefault:"1024"`
+	CacheTTLHours      int        `env:"CACHE_TTL_HOURS" envDefault:"168"`
 	AllowAnyDomain     bool       `env:"ALLOW_ANY_DOMAIN" envDefault:"false"`
 
 	StateDir       string
@@ -40,6 +43,22 @@ type Configuration struct {
 // CookiesConfigured reports whether yt-dlp cookie auth is enabled.
 func (c Configuration) CookiesConfigured() bool {
 	return c.CookiesFile != "" || c.CookiesFromBrowser != ""
+}
+
+// CacheMaxBytes returns the configured disk cache budget in bytes (0 disables size eviction).
+func (c Configuration) CacheMaxBytes() int64 {
+	if c.CacheMaxMB <= 0 {
+		return 0
+	}
+	return int64(c.CacheMaxMB) * 1024 * 1024
+}
+
+// CacheTTL returns the cache entry expiration duration (0 disables TTL eviction).
+func (c Configuration) CacheTTL() time.Duration {
+	if c.CacheTTLHours <= 0 {
+		return 0
+	}
+	return time.Duration(c.CacheTTLHours) * time.Hour
 }
 
 // Config is populated by Load and treated as read-only afterward.

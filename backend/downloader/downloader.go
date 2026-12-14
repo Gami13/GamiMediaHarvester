@@ -144,7 +144,8 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 
 	ext := cmp.Or(strings.TrimPrefix(strings.ToLower(filepath.Ext(finalPath)), "."), "mp4")
 	isGIF := ext == "gif"
-	if req.AsGIF && !isGIF {
+	wantGIF := req.AsGIF || shouldAutoGIF(site, meta)
+	if wantGIF && !isGIF {
 		gifPath := filepath.Join(tmpDir, "converted.gif")
 		if err := e.convertToGIF(ctx, finalPath, gifPath); err != nil {
 			return nil, err
@@ -183,12 +184,39 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 }
 
 type ytDlpMeta struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Uploader   string `json:"uploader"`
-	UploaderID string `json:"uploader_id"`
-	Filename   string `json:"filename"`
-	Fallback   string `json:"_filename"`
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	Uploader     string `json:"uploader"`
+	UploaderID   string `json:"uploader_id"`
+	Ext          string `json:"ext"`
+	ACodec       string `json:"acodec"`
+	URL          string `json:"url"`
+	WebpageURL   string `json:"webpage_url"`
+	ExtractorKey string `json:"extractor_key"`
+	Filename     string `json:"filename"`
+	Fallback     string `json:"_filename"`
+}
+
+// shouldAutoGIF detects MP4-backed GIFs from yt-dlp metadata so clients that
+// only send a raw URL (e.g. Android Share Sheet or right-click menu) still get .gif files.
+func shouldAutoGIF(site string, meta ytDlpMeta) bool {
+	if strings.EqualFold(meta.Ext, "gif") {
+		return true
+	}
+	combinedURL := strings.ToLower(meta.URL + " " + meta.WebpageURL)
+	extractor := strings.ToLower(meta.ExtractorKey)
+	if strings.Contains(extractor, "redgifs") || strings.Contains(extractor, "giphy") || strings.Contains(extractor, "tenor") {
+		return true
+	}
+	if meta.ACodec == "none" {
+		if site == "twitter" && strings.Contains(combinedURL, "tweet_video") {
+			return true
+		}
+		if strings.Contains(combinedURL, ".gif") {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bool) (string, ytDlpMeta, error) {

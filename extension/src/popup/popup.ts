@@ -56,7 +56,7 @@ async function loadCache(): Promise<void> {
       document.createTextNode(`${item.site || "media"} • ${formatSize(item.sizeBytes)}`)
     );
     meta.append(
-      Object.assign(document.createElement("div"), { className: "cache-name", textContent: item.filename, title: item.filename }),
+      Object.assign(document.createElement("div"), { className: "cache-name", textContent: item.filename ?? item.id ?? "", title: item.filename ?? "" }),
       sub
     );
 
