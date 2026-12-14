@@ -1,0 +1,33 @@
+# Binaries & build artifacts
+backend/bin/
+backend/*.exe
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Runtime data, cache & downloaded media
+data/
+backend/data/
+/cache/
+downloads/
+*.mp4
+*.webm
+*.mkv
+*.gif
+*.part
+*.ytdl
+
+# Environment & secrets
+.env
+.env.local
+cookies.txt
+*.cookies
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

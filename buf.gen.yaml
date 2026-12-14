@@ -1,0 +1,11 @@
+version: v2
+plugins:
+  # Go protobuf messages
+  - remote: buf.build/protocolbuffers/go
+    out: backend/gen
+    opt: paths=source_relative
+
+  # Connect Go service stubs
+  - remote: buf.build/connectrpc/go:v1.18.1
+    out: backend/gen
+    opt: paths=source_relative

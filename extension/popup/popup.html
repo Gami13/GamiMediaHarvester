@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GamiMediaHarvester</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="title-row">
+      <h1>GamiMediaHarvester</h1>
+      <span id="status-pill" class="pill pill--checking">Checking…</span>
+    </div>
+    <p id="status-detail" class="subtitle">Connecting to local Go server…</p>
+  </header>
+
+  <section class="card">
+    <h2>Server Settings</h2>
+    <label class="field">
+      <span>Server URL</span>
+      <input id="server-url" type="url" placeholder="http://127.0.0.1:8080" />
+    </label>
+    <label class="field">
+      <span>API Key (optional)</span>
+      <input id="api-key" type="password" placeholder="Leave blank if auth is disabled" />
+    </label>
+    <label class="field">
+      <span>Downloads Subfolder</span>
+      <input id="save-subfolder" type="text" placeholder="GamiMediaHarvester" />
+    </label>
+    <div class="actions">
+      <button id="save-btn" class="btn btn--primary" type="button">Save &amp; Test</button>
+      <span id="save-feedback" class="feedback"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-header">
+      <h2>Recent Cached Media</h2>
+      <button id="refresh-btn" class="btn btn--ghost" type="button">Refresh</button>
+    </div>
+    <ul id="cache-list" class="cache-list">
+      <li class="empty">No cached downloads yet.</li>
+    </ul>
+  </section>
+
+  <footer class="footer">
+    <span>Tip: Hold <strong>Shift</strong> while clicking any Save button to force GIF conversion.</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

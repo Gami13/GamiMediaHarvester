@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package harvester.v1;
+
+option go_package = "github.com/gamimediaharvester/backend/gen/harvester/v1;harvesterv1";
+
+service HarvesterService {
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc DownloadMedia(DownloadMediaRequest) returns (DownloadMediaResponse);
+  rpc ListCache(ListCacheRequest) returns (ListCacheResponse);
+  rpc DeleteCacheItem(DeleteCacheItemRequest) returns (DeleteCacheItemResponse);
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  string version = 2;
+  string yt_dlp_version = 3;
+  string ffmpeg_version = 4;
+  int64 cache_items = 5;
+  bool auth_required = 6;
+  bool cookies_configured = 7;
+  repeated string supported_platforms = 8;
+}
+
+message DownloadMediaRequest {
+  string url = 1;
+  bool as_gif = 2;
+  string site = 3;
+}
+
+message MediaItem {
+  string id = 1;
+  string filename = 2;
+  string content_type = 3;
+  int64 size_bytes = 4;
+  bool cached = 5;
+  bool as_gif = 6;
+  string site = 7;
+  string title = 8;
+  string source_url = 9;
+  string download_url = 10;
+  string created_at = 11;
+}
+
+message DownloadMediaResponse {
+  MediaItem item = 1;
+}
+
+message ListCacheRequest {
+  int32 limit = 1;
+}
+
+message ListCacheResponse {
+  repeated MediaItem items = 1;
+}
+
+message DeleteCacheItemRequest {
+  string id = 1;
+}
+
+message DeleteCacheItemResponse {}
