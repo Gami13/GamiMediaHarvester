@@ -11,10 +11,10 @@ extension/dist/
 *.out
 
 # Runtime data, cache & downloaded media
-data/
-backend/data/
+/data/
+/backend/data/
 /cache/
-downloads/
+/downloads/
 *.mp4
 *.webm
 *.mkv
