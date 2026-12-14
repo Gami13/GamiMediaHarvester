@@ -2,7 +2,7 @@ import { el, formatSize, sendMessage, type Site } from "../shared";
 
 export const MARKER = "data-gmh-injected";
 export const cleanUrl = (u: string): string => u.split("?")[0] ?? u;
-export interface ButtonOpts { site: Site; getMediaInfo: () => { url: string | null; asGif: boolean }; inline?: boolean; extraClass?: string; }
+export interface ButtonOpts { site: Site; getMediaInfo: () => { url: string | null; asGif: boolean }; inline?: boolean; label?: string; extraClass?: string; }
 
 const ICONS = {
   download: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16l-5.7-5.7 1.41-1.41L11 12.17V2.59h2v9.58l3.29-3.28 1.41 1.41L12 16zM21 14v3.5c0 1.93-1.57 3.5-3.5 3.5h-11C4.57 21 3 19.43 3 17.5V14h2v3.5c0 .83.67 1.5 1.5 1.5h11c.83 0 1.5-.67 1.5-1.5V14h2z"/></svg>`,
@@ -29,12 +29,12 @@ function setBtnState(btn: HTMLButtonElement, state: "" | "loading" | "success" |
   btn.innerHTML = `${ICONS[icon]}${html}`;
 }
 
-export function createDownloadButton({ site, getMediaInfo, inline = false, extraClass = "" }: ButtonOpts): HTMLButtonElement {
+export function createDownloadButton({ site, getMediaInfo, inline = false, label = "", extraClass = "" }: ButtonOpts): HTMLButtonElement {
   const btn = el("button", { type: "button", className: `gmh-btn ${inline ? "gmh-btn--inline" : ""} ${extraClass}`.trim() });
   const renderIdle = (asGif: boolean) => {
     btn.classList.toggle("gmh-btn--gif", asGif);
     btn.title = asGif ? "Download as GIF (GamiMediaHarvester)" : "Download Video (Shift+Click to save as GIF)";
-    setBtnState(btn, "", "download", asGif ? `<span class="gmh-badge">GIF</span>` : "");
+    setBtnState(btn, "", "download", asGif ? `<span class="gmh-badge">GIF</span>` : label ? `<span>${label}</span>` : "");
   };
 
   renderIdle(getMediaInfo().asGif);
