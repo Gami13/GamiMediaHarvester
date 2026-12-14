@@ -36,8 +36,28 @@ type Configuration struct {
 	StateDir, LogsDir, CacheDir, DatabaseSource string
 }
 
+func (c Configuration) CookiesTargetPath() string {
+	if c.CookiesFile != "" {
+		return c.CookiesFile
+	}
+	return filepath.Join(c.StateDir, "cookies.txt")
+}
+
+func (c Configuration) ActiveCookiesFile() string {
+	if c.CookiesFile != "" {
+		return c.CookiesFile
+	}
+	if c.StateDir != "" {
+		p := filepath.Join(c.StateDir, "cookies.txt")
+		if info, err := os.Stat(p); err == nil && info.Size() > 0 {
+			return p
+		}
+	}
+	return ""
+}
+
 func (c Configuration) CookiesConfigured() bool {
-	return c.CookiesFile != "" || c.CookiesFromBrowser != ""
+	return c.ActiveCookiesFile() != "" || c.CookiesFromBrowser != ""
 }
 
 func (c Configuration) CacheMaxBytes() int64 {

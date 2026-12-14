@@ -1,4 +1,4 @@
-import type { HealthResponseJson, ListCacheResponseJson, MediaItemJson } from "./gen/harvester/v1/harvester_pb";
+import type { HealthResponseJson, ListCacheResponseJson, MediaItemJson, SyncCookiesResponseJson } from "./gen/harvester/v1/harvester_pb";
 
 export type Site = "twitter" | "reddit" | "instagram";
 export interface Settings { serverUrl: string; apiKey: string; saveSubfolder: string; }
@@ -10,6 +10,7 @@ export interface MessageMap {
   GMH_HEALTH: { req: undefined; res: HealthResponseJson };
   GMH_LIST_CACHE: { req: undefined; res: ListCacheResponseJson };
   GMH_REDOWNLOAD: { req: MediaItemJson; res: void };
+  GMH_SYNC_COOKIES: { req: undefined; res: SyncCookiesResponseJson };
   GMH_DOWNLOAD: { req: { url: string; asGif: boolean; site?: Site }; res: DownloadResult };
 }
 

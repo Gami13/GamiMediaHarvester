@@ -213,8 +213,8 @@ func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bo
 	} else {
 		args = append(args, "-f", "bv*+ba/b", "--merge-output-format", "mp4")
 	}
-	if e.cfg.CookiesFile != "" {
-		args = append(args, "--cookies", e.cfg.CookiesFile)
+	if cf := e.cfg.ActiveCookiesFile(); cf != "" {
+		args = append(args, "--cookies", cf)
 	} else if e.cfg.CookiesFromBrowser != "" {
 		args = append(args, "--cookies-from-browser", e.cfg.CookiesFromBrowser)
 	}

@@ -553,6 +553,94 @@ func (*DeleteCacheItemResponse) Descriptor() ([]byte, []int) {
 	return file_harvester_v1_harvester_proto_rawDescGZIP(), []int{8}
 }
 
+type SyncCookiesRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	NetscapeCookies string                 `protobuf:"bytes,1,opt,name=netscape_cookies,json=netscapeCookies,proto3" json:"netscape_cookies,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SyncCookiesRequest) Reset() {
+	*x = SyncCookiesRequest{}
+	mi := &file_harvester_v1_harvester_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncCookiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncCookiesRequest) ProtoMessage() {}
+
+func (x *SyncCookiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harvester_v1_harvester_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncCookiesRequest.ProtoReflect.Descriptor instead.
+func (*SyncCookiesRequest) Descriptor() ([]byte, []int) {
+	return file_harvester_v1_harvester_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SyncCookiesRequest) GetNetscapeCookies() string {
+	if x != nil {
+		return x.NetscapeCookies
+	}
+	return ""
+}
+
+type SyncCookiesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CookieCount   int32                  `protobuf:"varint,1,opt,name=cookie_count,json=cookieCount,proto3" json:"cookie_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncCookiesResponse) Reset() {
+	*x = SyncCookiesResponse{}
+	mi := &file_harvester_v1_harvester_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncCookiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncCookiesResponse) ProtoMessage() {}
+
+func (x *SyncCookiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harvester_v1_harvester_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncCookiesResponse.ProtoReflect.Descriptor instead.
+func (*SyncCookiesResponse) Descriptor() ([]byte, []int) {
+	return file_harvester_v1_harvester_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SyncCookiesResponse) GetCookieCount() int32 {
+	if x != nil {
+		return x.CookieCount
+	}
+	return 0
+}
+
 var File_harvester_v1_harvester_proto protoreflect.FileDescriptor
 
 const file_harvester_v1_harvester_proto_rawDesc = "" +
@@ -597,12 +685,17 @@ const file_harvester_v1_harvester_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x17.harvester.v1.MediaItemR\x05items\"(\n" +
 	"\x16DeleteCacheItemRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteCacheItemResponse2\xdf\x02\n" +
+	"\x17DeleteCacheItemResponse\"?\n" +
+	"\x12SyncCookiesRequest\x12)\n" +
+	"\x10netscape_cookies\x18\x01 \x01(\tR\x0fnetscapeCookies\"8\n" +
+	"\x13SyncCookiesResponse\x12!\n" +
+	"\fcookie_count\x18\x01 \x01(\x05R\vcookieCount2\xb3\x03\n" +
 	"\x10HarvesterService\x12C\n" +
 	"\x06Health\x12\x1b.harvester.v1.HealthRequest\x1a\x1c.harvester.v1.HealthResponse\x12X\n" +
 	"\rDownloadMedia\x12\".harvester.v1.DownloadMediaRequest\x1a#.harvester.v1.DownloadMediaResponse\x12L\n" +
 	"\tListCache\x12\x1e.harvester.v1.ListCacheRequest\x1a\x1f.harvester.v1.ListCacheResponse\x12^\n" +
-	"\x0fDeleteCacheItem\x12$.harvester.v1.DeleteCacheItemRequest\x1a%.harvester.v1.DeleteCacheItemResponseBDZBgithub.com/gamimediaharvester/backend/gen/harvester/v1;harvesterv1b\x06proto3"
+	"\x0fDeleteCacheItem\x12$.harvester.v1.DeleteCacheItemRequest\x1a%.harvester.v1.DeleteCacheItemResponse\x12R\n" +
+	"\vSyncCookies\x12 .harvester.v1.SyncCookiesRequest\x1a!.harvester.v1.SyncCookiesResponseBDZBgithub.com/gamimediaharvester/backend/gen/harvester/v1;harvesterv1b\x06proto3"
 
 var (
 	file_harvester_v1_harvester_proto_rawDescOnce sync.Once
@@ -616,7 +709,7 @@ func file_harvester_v1_harvester_proto_rawDescGZIP() []byte {
 	return file_harvester_v1_harvester_proto_rawDescData
 }
 
-var file_harvester_v1_harvester_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_harvester_v1_harvester_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_harvester_v1_harvester_proto_goTypes = []any{
 	(*HealthRequest)(nil),           // 0: harvester.v1.HealthRequest
 	(*HealthResponse)(nil),          // 1: harvester.v1.HealthResponse
@@ -627,23 +720,27 @@ var file_harvester_v1_harvester_proto_goTypes = []any{
 	(*ListCacheResponse)(nil),       // 6: harvester.v1.ListCacheResponse
 	(*DeleteCacheItemRequest)(nil),  // 7: harvester.v1.DeleteCacheItemRequest
 	(*DeleteCacheItemResponse)(nil), // 8: harvester.v1.DeleteCacheItemResponse
+	(*SyncCookiesRequest)(nil),      // 9: harvester.v1.SyncCookiesRequest
+	(*SyncCookiesResponse)(nil),     // 10: harvester.v1.SyncCookiesResponse
 }
 var file_harvester_v1_harvester_proto_depIdxs = []int32{
-	3, // 0: harvester.v1.DownloadMediaResponse.item:type_name -> harvester.v1.MediaItem
-	3, // 1: harvester.v1.ListCacheResponse.items:type_name -> harvester.v1.MediaItem
-	0, // 2: harvester.v1.HarvesterService.Health:input_type -> harvester.v1.HealthRequest
-	2, // 3: harvester.v1.HarvesterService.DownloadMedia:input_type -> harvester.v1.DownloadMediaRequest
-	5, // 4: harvester.v1.HarvesterService.ListCache:input_type -> harvester.v1.ListCacheRequest
-	7, // 5: harvester.v1.HarvesterService.DeleteCacheItem:input_type -> harvester.v1.DeleteCacheItemRequest
-	1, // 6: harvester.v1.HarvesterService.Health:output_type -> harvester.v1.HealthResponse
-	4, // 7: harvester.v1.HarvesterService.DownloadMedia:output_type -> harvester.v1.DownloadMediaResponse
-	6, // 8: harvester.v1.HarvesterService.ListCache:output_type -> harvester.v1.ListCacheResponse
-	8, // 9: harvester.v1.HarvesterService.DeleteCacheItem:output_type -> harvester.v1.DeleteCacheItemResponse
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3,  // 0: harvester.v1.DownloadMediaResponse.item:type_name -> harvester.v1.MediaItem
+	3,  // 1: harvester.v1.ListCacheResponse.items:type_name -> harvester.v1.MediaItem
+	0,  // 2: harvester.v1.HarvesterService.Health:input_type -> harvester.v1.HealthRequest
+	2,  // 3: harvester.v1.HarvesterService.DownloadMedia:input_type -> harvester.v1.DownloadMediaRequest
+	5,  // 4: harvester.v1.HarvesterService.ListCache:input_type -> harvester.v1.ListCacheRequest
+	7,  // 5: harvester.v1.HarvesterService.DeleteCacheItem:input_type -> harvester.v1.DeleteCacheItemRequest
+	9,  // 6: harvester.v1.HarvesterService.SyncCookies:input_type -> harvester.v1.SyncCookiesRequest
+	1,  // 7: harvester.v1.HarvesterService.Health:output_type -> harvester.v1.HealthResponse
+	4,  // 8: harvester.v1.HarvesterService.DownloadMedia:output_type -> harvester.v1.DownloadMediaResponse
+	6,  // 9: harvester.v1.HarvesterService.ListCache:output_type -> harvester.v1.ListCacheResponse
+	8,  // 10: harvester.v1.HarvesterService.DeleteCacheItem:output_type -> harvester.v1.DeleteCacheItemResponse
+	10, // 11: harvester.v1.HarvesterService.SyncCookies:output_type -> harvester.v1.SyncCookiesResponse
+	7,  // [7:12] is the sub-list for method output_type
+	2,  // [2:7] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_harvester_v1_harvester_proto_init() }
@@ -657,7 +754,7 @@ func file_harvester_v1_harvester_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harvester_v1_harvester_proto_rawDesc), len(file_harvester_v1_harvester_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

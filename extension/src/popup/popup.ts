@@ -68,6 +68,7 @@ $("save-btn").addEventListener("click", async () => {
   });
   els.feedback.textContent = "Saved!";
   setTimeout(() => (els.feedback.textContent = ""), 2000);
+  await sendMessage("GMH_SYNC_COOKIES");
   await refresh();
 });
 $("refresh-btn").addEventListener("click", refresh);

@@ -1,7 +1,16 @@
-import type { DownloadMediaRequestJson, DownloadMediaResponseJson, HealthResponseJson, ListCacheResponseJson, MediaItemJson } from "./gen/harvester/v1/harvester_pb";
+import type {
+  DownloadMediaRequestJson,
+  DownloadMediaResponseJson,
+  HealthResponseJson,
+  ListCacheResponseJson,
+  MediaItemJson,
+  SyncCookiesResponseJson
+} from "./gen/harvester/v1/harvester_pb";
 import { DEFAULT_SETTINGS, type DownloadResult, type MessageMap, type Settings } from "./shared";
 
 const SERVICE_PREFIX = "/harvester.v1.HarvesterService";
+const COOKIE_DOMAINS = ["x.com", "twitter.com", "reddit.com", "instagram.com"];
+const COOKIE_SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const SITE_PATTERNS = [
   "https://twitter.com/*", "https://x.com/*", "https://mobile.twitter.com/*", "https://mobile.x.com/*",
   "https://www.reddit.com/*", "https://reddit.com/*", "https://old.reddit.com/*",
@@ -32,6 +41,33 @@ async function callRPC<T>(procedure: string, body: Record<string, unknown> = {})
   return data;
 }
 
+async function exportNetscapeCookies(): Promise<string> {
+  const lists = await Promise.all(COOKIE_DOMAINS.map((domain) => chrome.cookies.getAll({ domain })));
+  const seen = new Set<string>();
+  const lines = ["# Netscape HTTP Cookie File"];
+  for (const c of lists.flat()) {
+    const key = `${c.domain}|${c.path}|${c.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const domain = c.hostOnly ? c.domain : c.domain.startsWith(".") ? c.domain : `.${c.domain}`;
+    const sub = domain.startsWith(".") ? "TRUE" : "FALSE";
+    const exp = c.expirationDate ? Math.floor(c.expirationDate) : 0;
+    lines.push([domain, sub, c.path, c.secure ? "TRUE" : "FALSE", exp, c.name, c.value].join("\t"));
+  }
+  return lines.join("\n");
+}
+
+async function syncCookies(force = false): Promise<SyncCookiesResponseJson> {
+  if (!force) {
+    const { lastCookieSync = 0 } = (await chrome.storage.local.get("lastCookieSync")) as { lastCookieSync?: number };
+    if (Date.now() - lastCookieSync < COOKIE_SYNC_TTL_MS) return { cookieCount: 0 };
+  }
+  const netscapeCookies = await exportNetscapeCookies();
+  const res = await callRPC<SyncCookiesResponseJson>("SyncCookies", { netscapeCookies });
+  await chrome.storage.local.set({ lastCookieSync: Date.now() });
+  return res;
+}
+
 async function triggerDownload(item: MediaItemJson): Promise<void> {
   if (!item.downloadUrl || !item.filename) throw new Error("Server returned an incomplete media item.");
   const { serverUrl, apiKey, saveSubfolder } = await getSettings();
@@ -41,7 +77,17 @@ async function triggerDownload(item: MediaItemJson): Promise<void> {
 }
 
 async function downloadMedia(req: DownloadMediaRequestJson): Promise<DownloadResult> {
-  const { item } = await callRPC<DownloadMediaResponseJson>("DownloadMedia", req as Record<string, unknown>);
+  await syncCookies(false).catch(() => undefined);
+  let resp: DownloadMediaResponseJson;
+  try {
+    resp = await callRPC<DownloadMediaResponseJson>("DownloadMedia", req as Record<string, unknown>);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/auth|cookie|login|sign in/i.test(msg)) throw err;
+    await syncCookies(true);
+    resp = await callRPC<DownloadMediaResponseJson>("DownloadMedia", req as Record<string, unknown>);
+  }
+  const { item } = resp;
   if (!item?.downloadUrl || !item.filename) throw new Error("Server returned an empty media item.");
   await triggerDownload(item);
   return { filename: item.filename, cached: Boolean(item.cached), asGif: Boolean(item.asGif), sizeBytes: Number(item.sizeBytes || 0) };
@@ -52,6 +98,7 @@ const HANDLERS: { [K in keyof MessageMap]: (payload: MessageMap[K]["req"]) => Pr
   GMH_HEALTH: () => callRPC<HealthResponseJson>("Health"),
   GMH_LIST_CACHE: () => callRPC<ListCacheResponseJson>("ListCache", { limit: 15 }),
   GMH_REDOWNLOAD: triggerDownload,
+  GMH_SYNC_COOKIES: () => syncCookies(true),
   GMH_DOWNLOAD: (p) => downloadMedia({ url: p.url, asGif: p.asGif, site: p.site ?? "" })
 };
 

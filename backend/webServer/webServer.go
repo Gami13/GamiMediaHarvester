@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,7 +21,7 @@ import (
 	"github.com/rs/cors"
 )
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // Downloader abstracts the media download engine for testing.
 type Downloader interface {
@@ -79,6 +81,33 @@ func (h *harvesterHandler) DeleteCacheItem(ctx context.Context, req *connect.Req
 		return nil, rpcErr(err)
 	}
 	return connect.NewResponse(&harvesterv1.DeleteCacheItemResponse{}), nil
+}
+
+func (h *harvesterHandler) SyncCookies(_ context.Context, req *connect.Request[harvesterv1.SyncCookiesRequest]) (*connect.Response[harvesterv1.SyncCookiesResponse], error) {
+	raw := strings.TrimSpace(req.Msg.GetNetscapeCookies())
+	if raw == "" || len(raw) > 512*1024 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cookies payload must be non-empty and under 512KB"))
+	}
+	target := h.cfg.CookiesTargetPath()
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	tmp := target + ".tmp"
+	if err := os.WriteFile(tmp, []byte(raw+"\n"), 0o600); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if err := os.Rename(tmp, target); err != nil {
+		_ = os.Remove(tmp)
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	var count int32
+	for line := range strings.SplitSeq(raw, "\n") {
+		if l := strings.TrimSpace(line); l != "" && !strings.HasPrefix(l, "#") {
+			count++
+		}
+	}
+	slog.Info("Synced browser cookies", "count", count, "path", target)
+	return connect.NewResponse(&harvesterv1.SyncCookiesResponse{CookieCount: count}), nil
 }
 
 func rpcErr(err error) error {

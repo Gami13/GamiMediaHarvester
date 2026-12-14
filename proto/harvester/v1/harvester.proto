@@ -9,6 +9,7 @@ service HarvesterService {
   rpc DownloadMedia(DownloadMediaRequest) returns (DownloadMediaResponse);
   rpc ListCache(ListCacheRequest) returns (ListCacheResponse);
   rpc DeleteCacheItem(DeleteCacheItemRequest) returns (DeleteCacheItemResponse);
+  rpc SyncCookies(SyncCookiesRequest) returns (SyncCookiesResponse);
 }
 
 message HealthRequest {}
@@ -61,3 +62,11 @@ message DeleteCacheItemRequest {
 }
 
 message DeleteCacheItemResponse {}
+
+message SyncCookiesRequest {
+  string netscape_cookies = 1;
+}
+
+message SyncCookiesResponse {
+  int32 cookie_count = 1;
+}

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harvester/v1/harvester.proto.
  */
 export const file_harvester_v1_harvester: GenFile = /*@__PURE__*/
-  fileDesc("ChxoYXJ2ZXN0ZXIvdjEvaGFydmVzdGVyLnByb3RvEgxoYXJ2ZXN0ZXIudjEiDwoNSGVhbHRoUmVxdWVzdCLGAQoOSGVhbHRoUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSFgoOeXRfZGxwX3ZlcnNpb24YAyABKAkSFgoOZmZtcGVnX3ZlcnNpb24YBCABKAkSEwoLY2FjaGVfaXRlbXMYBSABKAMSFQoNYXV0aF9yZXF1aXJlZBgGIAEoCBIaChJjb29raWVzX2NvbmZpZ3VyZWQYByABKAgSGwoTc3VwcG9ydGVkX3BsYXRmb3JtcxgIIAMoCSJBChREb3dubG9hZE1lZGlhUmVxdWVzdBILCgN1cmwYASABKAkSDgoGYXNfZ2lmGAIgASgIEgwKBHNpdGUYAyABKAkizgEKCU1lZGlhSXRlbRIKCgJpZBgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIOCgZjYWNoZWQYBSABKAgSDgoGYXNfZ2lmGAYgASgIEgwKBHNpdGUYByABKAkSDQoFdGl0bGUYCCABKAkSEgoKc291cmNlX3VybBgJIAEoCRIUCgxkb3dubG9hZF91cmwYCiABKAkSEgoKY3JlYXRlZF9hdBgLIAEoCSI+ChVEb3dubG9hZE1lZGlhUmVzcG9uc2USJQoEaXRlbRgBIAEoCzIXLmhhcnZlc3Rlci52MS5NZWRpYUl0ZW0iIQoQTGlzdENhY2hlUmVxdWVzdBINCgVsaW1pdBgBIAEoBSI7ChFMaXN0Q2FjaGVSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLmhhcnZlc3Rlci52MS5NZWRpYUl0ZW0iJAoWRGVsZXRlQ2FjaGVJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSIZChdEZWxldGVDYWNoZUl0ZW1SZXNwb25zZTLfAgoQSGFydmVzdGVyU2VydmljZRJDCgZIZWFsdGgSGy5oYXJ2ZXN0ZXIudjEuSGVhbHRoUmVxdWVzdBocLmhhcnZlc3Rlci52MS5IZWFsdGhSZXNwb25zZRJYCg1Eb3dubG9hZE1lZGlhEiIuaGFydmVzdGVyLnYxLkRvd25sb2FkTWVkaWFSZXF1ZXN0GiMuaGFydmVzdGVyLnYxLkRvd25sb2FkTWVkaWFSZXNwb25zZRJMCglMaXN0Q2FjaGUSHi5oYXJ2ZXN0ZXIudjEuTGlzdENhY2hlUmVxdWVzdBofLmhhcnZlc3Rlci52MS5MaXN0Q2FjaGVSZXNwb25zZRJeCg9EZWxldGVDYWNoZUl0ZW0SJC5oYXJ2ZXN0ZXIudjEuRGVsZXRlQ2FjaGVJdGVtUmVxdWVzdBolLmhhcnZlc3Rlci52MS5EZWxldGVDYWNoZUl0ZW1SZXNwb25zZUJEWkJnaXRodWIuY29tL2dhbWltZWRpYWhhcnZlc3Rlci9iYWNrZW5kL2dlbi9oYXJ2ZXN0ZXIvdjE7aGFydmVzdGVydjFiBnByb3RvMw");
+  fileDesc("ChxoYXJ2ZXN0ZXIvdjEvaGFydmVzdGVyLnByb3RvEgxoYXJ2ZXN0ZXIudjEiDwoNSGVhbHRoUmVxdWVzdCLGAQoOSGVhbHRoUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSFgoOeXRfZGxwX3ZlcnNpb24YAyABKAkSFgoOZmZtcGVnX3ZlcnNpb24YBCABKAkSEwoLY2FjaGVfaXRlbXMYBSABKAMSFQoNYXV0aF9yZXF1aXJlZBgGIAEoCBIaChJjb29raWVzX2NvbmZpZ3VyZWQYByABKAgSGwoTc3VwcG9ydGVkX3BsYXRmb3JtcxgIIAMoCSJBChREb3dubG9hZE1lZGlhUmVxdWVzdBILCgN1cmwYASABKAkSDgoGYXNfZ2lmGAIgASgIEgwKBHNpdGUYAyABKAkizgEKCU1lZGlhSXRlbRIKCgJpZBgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIOCgZjYWNoZWQYBSABKAgSDgoGYXNfZ2lmGAYgASgIEgwKBHNpdGUYByABKAkSDQoFdGl0bGUYCCABKAkSEgoKc291cmNlX3VybBgJIAEoCRIUCgxkb3dubG9hZF91cmwYCiABKAkSEgoKY3JlYXRlZF9hdBgLIAEoCSI+ChVEb3dubG9hZE1lZGlhUmVzcG9uc2USJQoEaXRlbRgBIAEoCzIXLmhhcnZlc3Rlci52MS5NZWRpYUl0ZW0iIQoQTGlzdENhY2hlUmVxdWVzdBINCgVsaW1pdBgBIAEoBSI7ChFMaXN0Q2FjaGVSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLmhhcnZlc3Rlci52MS5NZWRpYUl0ZW0iJAoWRGVsZXRlQ2FjaGVJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSIZChdEZWxldGVDYWNoZUl0ZW1SZXNwb25zZSIuChJTeW5jQ29va2llc1JlcXVlc3QSGAoQbmV0c2NhcGVfY29va2llcxgBIAEoCSIrChNTeW5jQ29va2llc1Jlc3BvbnNlEhQKDGNvb2tpZV9jb3VudBgBIAEoBTKzAwoQSGFydmVzdGVyU2VydmljZRJDCgZIZWFsdGgSGy5oYXJ2ZXN0ZXIudjEuSGVhbHRoUmVxdWVzdBocLmhhcnZlc3Rlci52MS5IZWFsdGhSZXNwb25zZRJYCg1Eb3dubG9hZE1lZGlhEiIuaGFydmVzdGVyLnYxLkRvd25sb2FkTWVkaWFSZXF1ZXN0GiMuaGFydmVzdGVyLnYxLkRvd25sb2FkTWVkaWFSZXNwb25zZRJMCglMaXN0Q2FjaGUSHi5oYXJ2ZXN0ZXIudjEuTGlzdENhY2hlUmVxdWVzdBofLmhhcnZlc3Rlci52MS5MaXN0Q2FjaGVSZXNwb25zZRJeCg9EZWxldGVDYWNoZUl0ZW0SJC5oYXJ2ZXN0ZXIudjEuRGVsZXRlQ2FjaGVJdGVtUmVxdWVzdBolLmhhcnZlc3Rlci52MS5EZWxldGVDYWNoZUl0ZW1SZXNwb25zZRJSCgtTeW5jQ29va2llcxIgLmhhcnZlc3Rlci52MS5TeW5jQ29va2llc1JlcXVlc3QaIS5oYXJ2ZXN0ZXIudjEuU3luY0Nvb2tpZXNSZXNwb25zZUJEWkJnaXRodWIuY29tL2dhbWltZWRpYWhhcnZlc3Rlci9iYWNrZW5kL2dlbi9oYXJ2ZXN0ZXIvdjE7aGFydmVzdGVydjFiBnByb3RvMw");
 
 /**
  * @generated from message harvester.v1.HealthRequest
@@ -430,6 +430,60 @@ export const DeleteCacheItemResponseSchema: GenMessage<DeleteCacheItemResponse, 
   messageDesc(file_harvester_v1_harvester, 8);
 
 /**
+ * @generated from message harvester.v1.SyncCookiesRequest
+ */
+export type SyncCookiesRequest = Message<"harvester.v1.SyncCookiesRequest"> & {
+  /**
+   * @generated from field: string netscape_cookies = 1;
+   */
+  netscapeCookies: string;
+};
+
+/**
+ * @generated from message harvester.v1.SyncCookiesRequest
+ */
+export type SyncCookiesRequestJson = {
+  /**
+   * @generated from field: string netscape_cookies = 1;
+   */
+  netscapeCookies?: string;
+};
+
+/**
+ * Describes the message harvester.v1.SyncCookiesRequest.
+ * Use `create(SyncCookiesRequestSchema)` to create a new message.
+ */
+export const SyncCookiesRequestSchema: GenMessage<SyncCookiesRequest, {jsonType: SyncCookiesRequestJson}> = /*@__PURE__*/
+  messageDesc(file_harvester_v1_harvester, 9);
+
+/**
+ * @generated from message harvester.v1.SyncCookiesResponse
+ */
+export type SyncCookiesResponse = Message<"harvester.v1.SyncCookiesResponse"> & {
+  /**
+   * @generated from field: int32 cookie_count = 1;
+   */
+  cookieCount: number;
+};
+
+/**
+ * @generated from message harvester.v1.SyncCookiesResponse
+ */
+export type SyncCookiesResponseJson = {
+  /**
+   * @generated from field: int32 cookie_count = 1;
+   */
+  cookieCount?: number;
+};
+
+/**
+ * Describes the message harvester.v1.SyncCookiesResponse.
+ * Use `create(SyncCookiesResponseSchema)` to create a new message.
+ */
+export const SyncCookiesResponseSchema: GenMessage<SyncCookiesResponse, {jsonType: SyncCookiesResponseJson}> = /*@__PURE__*/
+  messageDesc(file_harvester_v1_harvester, 10);
+
+/**
  * @generated from service harvester.v1.HarvesterService
  */
 export const HarvesterService: GenService<{
@@ -464,6 +518,14 @@ export const HarvesterService: GenService<{
     methodKind: "unary";
     input: typeof DeleteCacheItemRequestSchema;
     output: typeof DeleteCacheItemResponseSchema;
+  },
+  /**
+   * @generated from rpc harvester.v1.HarvesterService.SyncCookies
+   */
+  syncCookies: {
+    methodKind: "unary";
+    input: typeof SyncCookiesRequestSchema;
+    output: typeof SyncCookiesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_harvester_v1_harvester, 0);

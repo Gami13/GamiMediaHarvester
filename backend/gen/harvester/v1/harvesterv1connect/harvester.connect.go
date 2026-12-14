@@ -44,6 +44,9 @@ const (
 	// HarvesterServiceDeleteCacheItemProcedure is the fully-qualified name of the HarvesterService's
 	// DeleteCacheItem RPC.
 	HarvesterServiceDeleteCacheItemProcedure = "/harvester.v1.HarvesterService/DeleteCacheItem"
+	// HarvesterServiceSyncCookiesProcedure is the fully-qualified name of the HarvesterService's
+	// SyncCookies RPC.
+	HarvesterServiceSyncCookiesProcedure = "/harvester.v1.HarvesterService/SyncCookies"
 )
 
 // HarvesterServiceClient is a client for the harvester.v1.HarvesterService service.
@@ -52,6 +55,7 @@ type HarvesterServiceClient interface {
 	DownloadMedia(context.Context, *connect.Request[v1.DownloadMediaRequest]) (*connect.Response[v1.DownloadMediaResponse], error)
 	ListCache(context.Context, *connect.Request[v1.ListCacheRequest]) (*connect.Response[v1.ListCacheResponse], error)
 	DeleteCacheItem(context.Context, *connect.Request[v1.DeleteCacheItemRequest]) (*connect.Response[v1.DeleteCacheItemResponse], error)
+	SyncCookies(context.Context, *connect.Request[v1.SyncCookiesRequest]) (*connect.Response[v1.SyncCookiesResponse], error)
 }
 
 // NewHarvesterServiceClient constructs a client for the harvester.v1.HarvesterService service. By
@@ -89,6 +93,12 @@ func NewHarvesterServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(harvesterServiceMethods.ByName("DeleteCacheItem")),
 			connect.WithClientOptions(opts...),
 		),
+		syncCookies: connect.NewClient[v1.SyncCookiesRequest, v1.SyncCookiesResponse](
+			httpClient,
+			baseURL+HarvesterServiceSyncCookiesProcedure,
+			connect.WithSchema(harvesterServiceMethods.ByName("SyncCookies")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -98,6 +108,7 @@ type harvesterServiceClient struct {
 	downloadMedia   *connect.Client[v1.DownloadMediaRequest, v1.DownloadMediaResponse]
 	listCache       *connect.Client[v1.ListCacheRequest, v1.ListCacheResponse]
 	deleteCacheItem *connect.Client[v1.DeleteCacheItemRequest, v1.DeleteCacheItemResponse]
+	syncCookies     *connect.Client[v1.SyncCookiesRequest, v1.SyncCookiesResponse]
 }
 
 // Health calls harvester.v1.HarvesterService.Health.
@@ -120,12 +131,18 @@ func (c *harvesterServiceClient) DeleteCacheItem(ctx context.Context, req *conne
 	return c.deleteCacheItem.CallUnary(ctx, req)
 }
 
+// SyncCookies calls harvester.v1.HarvesterService.SyncCookies.
+func (c *harvesterServiceClient) SyncCookies(ctx context.Context, req *connect.Request[v1.SyncCookiesRequest]) (*connect.Response[v1.SyncCookiesResponse], error) {
+	return c.syncCookies.CallUnary(ctx, req)
+}
+
 // HarvesterServiceHandler is an implementation of the harvester.v1.HarvesterService service.
 type HarvesterServiceHandler interface {
 	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
 	DownloadMedia(context.Context, *connect.Request[v1.DownloadMediaRequest]) (*connect.Response[v1.DownloadMediaResponse], error)
 	ListCache(context.Context, *connect.Request[v1.ListCacheRequest]) (*connect.Response[v1.ListCacheResponse], error)
 	DeleteCacheItem(context.Context, *connect.Request[v1.DeleteCacheItemRequest]) (*connect.Response[v1.DeleteCacheItemResponse], error)
+	SyncCookies(context.Context, *connect.Request[v1.SyncCookiesRequest]) (*connect.Response[v1.SyncCookiesResponse], error)
 }
 
 // NewHarvesterServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -159,6 +176,12 @@ func NewHarvesterServiceHandler(svc HarvesterServiceHandler, opts ...connect.Han
 		connect.WithSchema(harvesterServiceMethods.ByName("DeleteCacheItem")),
 		connect.WithHandlerOptions(opts...),
 	)
+	harvesterServiceSyncCookiesHandler := connect.NewUnaryHandler(
+		HarvesterServiceSyncCookiesProcedure,
+		svc.SyncCookies,
+		connect.WithSchema(harvesterServiceMethods.ByName("SyncCookies")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harvester.v1.HarvesterService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HarvesterServiceHealthProcedure:
@@ -169,6 +192,8 @@ func NewHarvesterServiceHandler(svc HarvesterServiceHandler, opts ...connect.Han
 			harvesterServiceListCacheHandler.ServeHTTP(w, r)
 		case HarvesterServiceDeleteCacheItemProcedure:
 			harvesterServiceDeleteCacheItemHandler.ServeHTTP(w, r)
+		case HarvesterServiceSyncCookiesProcedure:
+			harvesterServiceSyncCookiesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -192,4 +217,8 @@ func (UnimplementedHarvesterServiceHandler) ListCache(context.Context, *connect.
 
 func (UnimplementedHarvesterServiceHandler) DeleteCacheItem(context.Context, *connect.Request[v1.DeleteCacheItemRequest]) (*connect.Response[v1.DeleteCacheItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harvester.v1.HarvesterService.DeleteCacheItem is not implemented"))
+}
+
+func (UnimplementedHarvesterServiceHandler) SyncCookies(context.Context, *connect.Request[v1.SyncCookiesRequest]) (*connect.Response[v1.SyncCookiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harvester.v1.HarvesterService.SyncCookies is not implemented"))
 }
