@@ -69,9 +69,8 @@ observeDOM(() => {
     // Match the exact color & size of X's neighboring action-bar SVG icons.
     const refSvg = mount.target.querySelector("svg") ?? article.querySelector('[role="group"] svg');
     if (refSvg) {
-      const cs = getComputedStyle(refSvg);
-      btn.style.setProperty("--gmh-icon-color", cs.color);
-      const sz = parseFloat(cs.width);
+      btn.style.setProperty("--gmh-icon-color", getComputedStyle(refSvg).color);
+      const sz = refSvg.getBoundingClientRect().width;
       if (sz >= 16 && sz <= 26) btn.style.setProperty("--gmh-icon-size", `${sz}px`);
     }
 
