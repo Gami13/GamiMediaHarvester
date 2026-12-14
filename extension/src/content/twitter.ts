@@ -3,11 +3,11 @@ import { cleanUrl, createDownloadButton, hasGifBadge, observeDOM } from "./dom";
 
 const isQuoted = (node: Element, article: Element): boolean => {
   const card = node.closest('[role="link"][tabindex="0"]');
-  return Boolean(card && card !== article && article.contains(card) && card.querySelector('[data-testid="User-Name"]'));
+  return Boolean(card && card !== article && article.contains(card) && card.querySelector('time, a[href*="/status/"], [data-testid="User-Name"]'));
 };
 
-const ownMedia = (article: Element): Element[] =>
-  [...article.querySelectorAll('[data-testid="videoPlayer"], [data-testid="videoComponent"], video')].filter((n) => !isQuoted(n, article));
+const ownVideos = (article: Element): HTMLVideoElement[] =>
+  [...article.querySelectorAll("video")].filter((v) => !isQuoted(v, article));
 
 function extractTweetUrl(article: Element): string | null {
   const href =
@@ -19,23 +19,24 @@ function extractTweetUrl(article: Element): string | null {
 }
 
 const isTweetGif = (article: Element): boolean =>
-  ownMedia(article).some((node) => {
-    const v = node.tagName === "VIDEO" ? (node as HTMLVideoElement) : node.querySelector("video");
-    return (v?.currentSrc || v?.src || v?.querySelector("source")?.src || "").includes("tweet_video") || hasGifBadge(node);
+  ownVideos(article).some((v) => {
+    const src = v.currentSrc || v.src || v.querySelector("source")?.src || "";
+    return src.includes("tweet_video") || hasGifBadge(v.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]') ?? v.parentElement);
   });
 
-function findMountPoint(article: Element): { target: Element; isMetaRow: boolean } | null {
+function findMountPoint(article: Element, video: HTMLVideoElement): { target: Element; isMetaRow: boolean } | null {
   const articleW = article.getBoundingClientRect().width;
   if (articleW < 100) return null;
 
-  // Tweet detail page: right side of the "7:24 AM · Date · Views" metadata row.
+  // Tweet detail page: <time> row sits below the video ("7:24 AM · Date · Views").
+  const videoBottom = video.getBoundingClientRect().bottom;
   const detailTime = [...article.querySelectorAll("time")].find(
-    (t) => !t.closest('[data-testid="User-Name"]') && !isQuoted(t, article)
+    (t) => !isQuoted(t, article) && t.getBoundingClientRect().top >= videoBottom - 20
   );
   if (detailTime) {
     let cur: Element | null = (detailTime.closest("a") ?? detailTime).parentElement;
     let best: Element | null = null;
-    while (cur && cur !== article && !cur.querySelector('[role="group"], video, [data-testid="videoPlayer"]')) {
+    while (cur && cur !== article && !cur.querySelector('[role="group"], video')) {
       if (cur.tagName === "DIV") {
         best = cur;
         if (cur.getBoundingClientRect().width >= articleW * 0.7) return { target: cur, isMetaRow: true };
@@ -45,17 +46,18 @@ function findMountPoint(article: Element): { target: Element; isMetaRow: boolean
     if (best) return { target: best, isMetaRow: true };
   }
 
-  // Timeline feed fallback: right side of the tweet action bar.
-  const bar =
-    article.querySelector('[data-testid="bookmark"], [data-testid="like"], [data-testid="reply"]')?.closest('[role="group"]') ??
-    article.querySelector('[role="group"]');
+  // Timeline feed fallback: ARIA action bar ([role="group"]) below the video.
+  const groups = [...article.querySelectorAll('[role="group"]')].filter((g) => !isQuoted(g, article));
+  const bar = groups[groups.length - 1];
   return bar ? { target: bar, isMetaRow: false } : null;
 }
 
 observeDOM(() => {
-  for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
-    if (article.querySelector(".gmh-btn") || !ownMedia(article).length) continue;
-    const mount = findMountPoint(article);
+  for (const article of document.querySelectorAll("article")) {
+    if (article.querySelector(".gmh-btn")) continue;
+    const videos = ownVideos(article);
+    if (!videos[0]) continue;
+    const mount = findMountPoint(article, videos[0]);
     if (!mount) continue;
 
     const btn = createDownloadButton({
