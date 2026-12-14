@@ -7,6 +7,9 @@ services:
     container_name: gamimediaharvester
     ports:
       - "8765:8080"
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATA_DIR: "/data"
       SERVER_ADDR: "0.0.0.0:8080"
@@ -14,8 +17,6 @@ services:
       LOG_LEVEL: "INFO"
       CACHE_MAX_MB: "1024"
       CACHE_TTL_HOURS: "168"
-      # API_KEY: "change-me"
-      # COOKIES_FILE: "/data/cookies.txt"
     volumes:
       - ./data:/data
       # - ./cookies.txt:/data/cookies.txt:ro
