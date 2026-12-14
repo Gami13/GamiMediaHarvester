@@ -1,0 +1,17 @@
+{
+  "name": "gami-media-harvester-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "bundle": "esbuild src/background.ts src/popup/popup.ts src/content/twitter.ts src/content/reddit.ts src/content/instagram.ts --bundle --format=iife --target=chrome120 --outdir=dist --outbase=src",
+    "build": "pnpm run typecheck && pnpm run bundle",
+    "watch": "pnpm run bundle -- --watch"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

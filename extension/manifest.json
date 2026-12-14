@@ -3,16 +3,8 @@
   "name": "GamiMediaHarvester",
   "version": "0.1.0",
   "description": "Download videos and GIFs straight from Twitter/X, Reddit, and Instagram via your GamiMediaHarvester Go server.",
-  "permissions": [
-    "downloads",
-    "storage"
-  ],
-  "host_permissions": [
-    "http://localhost/*",
-    "http://127.0.0.1/*",
-    "http://*/*",
-    "https://*/*"
-  ],
+  "permissions": ["downloads", "storage"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*", "http://*/*", "https://*/*"],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -27,37 +19,25 @@
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "dist/background.js"
   },
   "content_scripts": [
     {
-      "matches": [
-        "https://twitter.com/*",
-        "https://x.com/*",
-        "https://mobile.twitter.com/*",
-        "https://mobile.x.com/*"
-      ],
+      "matches": ["https://twitter.com/*", "https://x.com/*", "https://mobile.twitter.com/*", "https://mobile.x.com/*"],
       "css": ["content/styles.css"],
-      "js": ["content/common.js", "content/twitter.js"],
+      "js": ["dist/content/twitter.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": [
-        "https://www.reddit.com/*",
-        "https://reddit.com/*",
-        "https://old.reddit.com/*"
-      ],
+      "matches": ["https://www.reddit.com/*", "https://reddit.com/*", "https://old.reddit.com/*"],
       "css": ["content/styles.css"],
-      "js": ["content/common.js", "content/reddit.js"],
+      "js": ["dist/content/reddit.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": [
-        "https://www.instagram.com/*",
-        "https://instagram.com/*"
-      ],
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
       "css": ["content/styles.css"],
-      "js": ["content/common.js", "content/instagram.js"],
+      "js": ["dist/content/instagram.js"],
       "run_at": "document_idle"
     }
   ]

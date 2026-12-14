@@ -1,42 +1,31 @@
-const $ = (id) => document.getElementById(id);
+import { DEFAULT_SETTINGS, formatSize, sendMessage } from "../shared";
+
+const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 const els = {
-  pill: $("status-pill"),
-  detail: $("status-detail"),
-  url: $("server-url"),
-  key: $("api-key"),
-  folder: $("save-subfolder"),
-  feedback: $("save-feedback"),
-  list: $("cache-list")
+  pill: $<HTMLSpanElement>("status-pill"),
+  detail: $<HTMLParagraphElement>("status-detail"),
+  url: $<HTMLInputElement>("server-url"),
+  key: $<HTMLInputElement>("api-key"),
+  folder: $<HTMLInputElement>("save-subfolder"),
+  feedback: $<HTMLSpanElement>("save-feedback"),
+  list: $<HTMLUListElement>("cache-list")
 };
 
-const formatSize = (b) => {
-  const n = Number(b || 0);
-  if (n <= 0) return "";
-  return n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
-};
-
-const send = (msg) =>
-  new Promise((resolve) =>
-    chrome.runtime.sendMessage(msg, (r) =>
-      resolve(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : r || { ok: false, error: "No response" })
-    )
-  );
-
-function renderEmpty(text) {
+function renderEmpty(text: string): void {
   els.list.innerHTML = "";
   els.list.appendChild(Object.assign(document.createElement("li"), { className: "empty", textContent: text }));
 }
 
-async function checkHealth() {
+async function checkHealth(): Promise<boolean> {
   els.pill.className = "pill pill--checking";
   els.pill.textContent = "Checking…";
 
-  const res = await send({ type: "GMH_HEALTH" });
+  const res = await sendMessage("GMH_HEALTH");
   if (!res.ok) {
     els.pill.className = "pill pill--offline";
     els.pill.textContent = "Offline";
-    els.detail.textContent = res.error || "Cannot connect to server";
+    els.detail.textContent = res.error;
     return false;
   }
 
@@ -47,33 +36,34 @@ async function checkHealth() {
   return true;
 }
 
-async function loadCache() {
-  const res = await send({ type: "GMH_LIST_CACHE" });
-  if (!res.ok) return renderEmpty(res.error || "Could not load cache.");
+async function loadCache(): Promise<void> {
+  const res = await sendMessage("GMH_LIST_CACHE");
+  if (!res.ok) return renderEmpty(res.error);
 
-  const items = res.data?.items || [];
+  const items = res.data.items ?? [];
   if (!items.length) return renderEmpty("No cached downloads yet.");
 
   els.list.innerHTML = "";
   for (const item of items) {
     const li = Object.assign(document.createElement("li"), { className: "cache-item" });
     const meta = Object.assign(document.createElement("div"), { className: "cache-meta" });
-    meta.append(
-      Object.assign(document.createElement("div"), { className: "cache-name", textContent: item.filename, title: item.filename }),
-      Object.assign(document.createElement("div"), { className: "cache-sub" })
-    );
-    meta.lastChild.append(
+    const sub = Object.assign(document.createElement("div"), { className: "cache-sub" });
+    sub.append(
       Object.assign(document.createElement("span"), {
         className: `tag ${item.asGif ? "tag--gif" : "tag--video"}`,
         textContent: item.asGif ? "GIF" : "MP4"
       }),
       document.createTextNode(`${item.site || "media"} • ${formatSize(item.sizeBytes)}`)
     );
+    meta.append(
+      Object.assign(document.createElement("div"), { className: "cache-name", textContent: item.filename, title: item.filename }),
+      sub
+    );
 
     const btn = Object.assign(document.createElement("button"), { type: "button", className: "btn btn--ghost", textContent: "Save" });
     btn.addEventListener("click", async () => {
       btn.textContent = "…";
-      await send({ type: "GMH_REDOWNLOAD", payload: item });
+      await sendMessage("GMH_REDOWNLOAD", item);
       btn.textContent = "Done";
       setTimeout(() => (btn.textContent = "Save"), 1200);
     });
@@ -83,13 +73,13 @@ async function loadCache() {
   }
 }
 
-async function refresh() {
+async function refresh(): Promise<void> {
   if (await checkHealth()) await loadCache();
 }
 
 $("save-btn").addEventListener("click", async () => {
   await chrome.storage.sync.set({
-    serverUrl: els.url.value.trim() || "http://127.0.0.1:8080",
+    serverUrl: els.url.value.trim() || DEFAULT_SETTINGS.serverUrl,
     apiKey: els.key.value.trim(),
     saveSubfolder: els.folder.value.trim()
   });
@@ -100,12 +90,12 @@ $("save-btn").addEventListener("click", async () => {
 
 $("refresh-btn").addEventListener("click", refresh);
 
-(async () => {
-  const { data: s } = await send({ type: "GMH_SETTINGS" });
-  if (s) {
-    els.url.value = s.serverUrl;
-    els.key.value = s.apiKey;
-    els.folder.value = s.saveSubfolder;
+void (async () => {
+  const res = await sendMessage("GMH_SETTINGS");
+  if (res.ok) {
+    els.url.value = res.data.serverUrl;
+    els.key.value = res.data.apiKey;
+    els.folder.value = res.data.saveSubfolder;
   }
   await refresh();
 })();

@@ -2,6 +2,7 @@ package downloader
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -75,14 +77,13 @@ func NormalizeAndValidate(rawURL string, allowAnyDomain bool) (string, string, e
 	case "twitter":
 		u.Host = "x.com"
 	case "reddit":
-		if host == "old.reddit.com" || host == "np.reddit.com" || host == "reddit.com" || host == "m.reddit.com" {
+		if slices.Contains([]string{"old.reddit.com", "np.reddit.com", "reddit.com", "m.reddit.com"}, host) {
 			u.Host = "www.reddit.com"
 		}
 	case "instagram":
 		u.Host = "www.instagram.com"
 	}
-	u.Scheme = "https"
-	u.Fragment = ""
+	u.Scheme, u.Fragment = "https", ""
 
 	q := u.Query()
 	for k := range q {
@@ -97,25 +98,19 @@ func NormalizeAndValidate(rawURL string, allowAnyDomain bool) (string, string, e
 }
 
 func detectSite(host string) string {
+	match := func(domains ...string) bool {
+		return slices.ContainsFunc(domains, func(d string) bool { return host == d || strings.HasSuffix(host, "."+d) })
+	}
 	switch {
-	case hasDomain(host, "twitter.com", "x.com", "vxtwitter.com", "fxtwitter.com"):
+	case match("twitter.com", "x.com", "vxtwitter.com", "fxtwitter.com"):
 		return "twitter"
-	case hasDomain(host, "reddit.com", "redd.it", "redgifs.com"):
+	case match("reddit.com", "redd.it", "redgifs.com"):
 		return "reddit"
-	case hasDomain(host, "instagram.com", "instagr.am"):
+	case match("instagram.com", "instagr.am"):
 		return "instagram"
 	default:
 		return ""
 	}
-}
-
-func hasDomain(host string, domains ...string) bool {
-	for _, d := range domains {
-		if host == d || strings.HasSuffix(host, "."+d) {
-			return true
-		}
-	}
-	return false
 }
 
 // Download fetches media via yt-dlp (or returns a cached entry) and converts to GIF when requested.
@@ -147,9 +142,8 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 		return nil, err
 	}
 
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(finalPath)), ".")
+	ext := cmp.Or(strings.TrimPrefix(strings.ToLower(filepath.Ext(finalPath)), "."), "mp4")
 	isGIF := ext == "gif"
-
 	if req.AsGIF && !isGIF {
 		gifPath := filepath.Join(tmpDir, "converted.gif")
 		if err := e.convertToGIF(ctx, finalPath, gifPath); err != nil {
@@ -157,24 +151,15 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 		}
 		finalPath, ext, isGIF = gifPath, "gif", true
 	}
-	if ext == "" {
-		ext = "mp4"
-	}
 
-	storedName := fmt.Sprintf("%s.%s", id, ext)
+	storedName := id + "." + ext
 	destPath := filepath.Join(e.store.Dir(), storedName)
 	if err := os.Rename(finalPath, destPath); err != nil {
 		return nil, fmt.Errorf("store media in cache: %w", err)
 	}
-
 	stat, err := os.Stat(destPath)
 	if err != nil {
 		return nil, fmt.Errorf("stat stored media: %w", err)
-	}
-
-	contentType := mime.TypeByExtension("." + ext)
-	if contentType == "" {
-		contentType = "application/octet-stream"
 	}
 
 	entry := cache.Entry{
@@ -185,7 +170,7 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 		Title:         meta.Title,
 		Filename:      buildFilename(site, meta, id, ext),
 		StoredFile:    storedName,
-		ContentType:   contentType,
+		ContentType:   cmp.Or(mime.TypeByExtension("."+ext), "application/octet-stream"),
 		SizeBytes:     stat.Size(),
 		AsGIF:         isGIF,
 		CreatedAt:     time.Now().UTC(),
@@ -225,17 +210,14 @@ func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bo
 	if e.cfg.FFmpegPath != "" && e.cfg.FFmpegPath != "ffmpeg" {
 		args = append(args, "--ffmpeg-location", e.cfg.FFmpegPath)
 	}
-	args = append(args, mediaURL)
 
-	stdout, err := runCmd(ctx, e.cfg.YtDlpPath, args...)
+	stdout, err := runCmd(ctx, e.cfg.YtDlpPath, append(args, mediaURL)...)
 	if err != nil {
 		return "", ytDlpMeta{}, fmt.Errorf("yt-dlp failed: %w", err)
 	}
 
 	var meta ytDlpMeta
 	_ = json.Unmarshal(bytes.TrimSpace(stdout), &meta)
-
-	// Prefer the exact final path reported by yt-dlp, falling back to media.* in tmpDir.
 	for _, candidate := range []string{meta.Filename, meta.Fallback} {
 		if candidate != "" {
 			if _, err := os.Stat(candidate); err == nil {
@@ -264,33 +246,26 @@ func (e *Engine) convertToGIF(ctx context.Context, inputPath, outputPath string)
 }
 
 // ToolVersions probes yt-dlp and ffmpeg versions for health diagnostics.
-func (e *Engine) ToolVersions(ctx context.Context) (ytDlpVer, ffmpegVer string) {
+func (e *Engine) ToolVersions(ctx context.Context) (string, string) {
 	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-
-	if out, err := runCmd(probeCtx, e.cfg.YtDlpPath, "--version"); err == nil {
-		ytDlpVer = strings.TrimSpace(string(out))
-	} else {
-		ytDlpVer = "unavailable"
+	probe := func(bin, flag string) string {
+		out, err := runCmd(probeCtx, bin, flag)
+		if err != nil {
+			return "unavailable"
+		}
+		first, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+		return first
 	}
-	if out, err := runCmd(probeCtx, e.cfg.FFmpegPath, "-version"); err == nil {
-		ffmpegVer, _, _ = strings.Cut(strings.TrimSpace(string(out)), "\n")
-	} else {
-		ffmpegVer = "unavailable"
-	}
-	return ytDlpVer, ffmpegVer
+	return probe(e.cfg.YtDlpPath, "--version"), probe(e.cfg.FFmpegPath, "-version")
 }
 
 func runCmd(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, bin, args...)
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			return nil, errors.New(msg)
-		}
-		return nil, err
+		return nil, errors.New(cmp.Or(strings.TrimSpace(stderr.String()), err.Error()))
 	}
 	return stdout.Bytes(), nil
 }
@@ -304,19 +279,15 @@ func sanitizeToken(s string) string {
 }
 
 func buildFilename(site string, meta ytDlpMeta, fallbackID, ext string) string {
-	parts := make([]string, 0, 3)
-	if s := sanitizeToken(site); s != "" {
-		parts = append(parts, s)
-	}
-	if author := sanitizeToken(meta.UploaderID); author != "" {
-		parts = append(parts, author)
-	} else if author := sanitizeToken(meta.Uploader); author != "" {
-		parts = append(parts, author)
-	}
-	if mediaID := sanitizeToken(meta.ID); mediaID != "" {
-		parts = append(parts, mediaID)
-	} else {
-		parts = append(parts, fallbackID[:12])
+	var parts []string
+	for _, tok := range []string{
+		sanitizeToken(site),
+		cmp.Or(sanitizeToken(meta.UploaderID), sanitizeToken(meta.Uploader)),
+		cmp.Or(sanitizeToken(meta.ID), fallbackID[:12]),
+	} {
+		if tok != "" {
+			parts = append(parts, tok)
+		}
 	}
 	return strings.Join(parts, "_") + "." + ext
 }

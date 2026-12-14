@@ -31,45 +31,45 @@ type Configuration struct {
 	GifMaxWidth        int        `env:"GIF_MAX_WIDTH" envDefault:"720"`
 	AllowAnyDomain     bool       `env:"ALLOW_ANY_DOMAIN" envDefault:"false"`
 
-	// Derived paths
 	StateDir       string
 	LogsDir        string
 	CacheDir       string
 	DatabaseSource string
 }
 
+// CookiesConfigured reports whether yt-dlp cookie auth is enabled.
+func (c Configuration) CookiesConfigured() bool {
+	return c.CookiesFile != "" || c.CookiesFromBrowser != ""
+}
+
 // Config is populated by Load and treated as read-only afterward.
 var Config Configuration
 
-// Load reads, validates, stores the process configuration, and prepares its
-// mutable directories. It panics when startup configuration is invalid.
+// Load reads, validates, stores configuration, and creates runtime directories.
 func Load() {
 	cfg, err := ParseEnvironment(env.ToMap(os.Environ()))
 	if err != nil {
 		panic(fmt.Sprintf("load configuration: %v", err))
 	}
-	if err := PrepareFilesystem(cfg); err != nil {
-		panic(fmt.Sprintf("prepare runtime directories: %v", err))
+	for _, dir := range []string{cfg.StateDir, cfg.LogsDir, cfg.CacheDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			panic(fmt.Sprintf("create runtime directory %q: %v", dir, err))
+		}
 	}
 	Config = cfg
 }
 
-// ParseEnvironment parses configuration from an environment map (also used in tests).
+// ParseEnvironment parses configuration from an environment map.
 func ParseEnvironment(environment map[string]string) (Configuration, error) {
 	if dataDir, isSet := environment["DATA_DIR"]; isSet && strings.TrimSpace(dataDir) == "" {
 		return Configuration{}, fmt.Errorf("DATA_DIR must not be empty")
 	}
-
 	cfg, err := env.ParseAsWithOptions[Configuration](env.Options{Environment: environment})
 	if err != nil {
 		return Configuration{}, fmt.Errorf("parse environment: %w", err)
 	}
-
-	if cfg.GifFPS <= 0 {
-		return Configuration{}, fmt.Errorf("GIF_FPS must be greater than zero")
-	}
-	if cfg.GifMaxWidth <= 0 {
-		return Configuration{}, fmt.Errorf("GIF_MAX_WIDTH must be greater than zero")
+	if cfg.GifFPS <= 0 || cfg.GifMaxWidth <= 0 {
+		return Configuration{}, fmt.Errorf("GIF_FPS and GIF_MAX_WIDTH must be greater than zero")
 	}
 
 	dataDir, err := filepath.Abs(filepath.Clean(cfg.DataDir))
@@ -78,28 +78,12 @@ func ParseEnvironment(environment map[string]string) (Configuration, error) {
 	}
 
 	cfg.DataDir = dataDir
-	cfg.StateDir = filepath.Join(cfg.DataDir, "state")
-	cfg.LogsDir = filepath.Join(cfg.DataDir, "logs")
-	cfg.CacheDir = filepath.Join(cfg.DataDir, "cache")
-	databasePath := filepath.Join(cfg.StateDir, databaseFilename)
-	cfg.DatabaseSource = fmt.Sprintf("file:%s?%s", filepath.ToSlash(databasePath), databaseArguments)
+	cfg.StateDir = filepath.Join(dataDir, "state")
+	cfg.LogsDir = filepath.Join(dataDir, "logs")
+	cfg.CacheDir = filepath.Join(dataDir, "cache")
+	cfg.DatabaseSource = fmt.Sprintf("file:%s?%s", filepath.ToSlash(filepath.Join(cfg.StateDir, databaseFilename)), databaseArguments)
 	cfg.CookiesFromBrowser = strings.TrimSpace(cfg.CookiesFromBrowser)
 	cfg.CookiesFile = strings.TrimSpace(cfg.CookiesFile)
 	cfg.APIKey = strings.TrimSpace(cfg.APIKey)
-
 	return cfg, nil
-}
-
-// PrepareFilesystem creates mutable runtime directories under DATA_DIR.
-func PrepareFilesystem(cfg Configuration) error {
-	for _, directory := range []string{
-		cfg.StateDir,
-		cfg.LogsDir,
-		cfg.CacheDir,
-	} {
-		if err := os.MkdirAll(directory, 0o755); err != nil {
-			return fmt.Errorf("create runtime directory %q: %w", directory, err)
-		}
-	}
-	return nil
 }

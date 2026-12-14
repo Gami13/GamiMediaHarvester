@@ -1,6 +1,8 @@
 # Binaries & build artifacts
 backend/bin/
 backend/*.exe
+extension/node_modules/
+extension/dist/
 *.exe
 *.dll
 *.so

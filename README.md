@@ -14,7 +14,7 @@ Download videos and GIFs straight from **Twitter/X**, **Reddit**, and **Instagra
 
 - **Backend**: Go, [Connect RPC](https://connectrpc.com/), Protobuf (`buf`), `log/slog` + `tint`, `caarlos0/env/v11`, `rs/cors`, SQLite (`modernc.org/sqlite`, WAL mode)
 - **Media Engine**: `yt-dlp` + `ffmpeg`
-- **Extension**: Chrome / Chromium Manifest V3 (Vanilla JS + CSS)
+- **Extension**: Chrome / Chromium Manifest V3 (TypeScript + `esbuild` + `pnpm`)
 - **Deployment**: Multi-stage `Dockerfile`
 
 ## Project Layout
@@ -60,7 +60,13 @@ go run .
 | `GIF_MAX_WIDTH` | `720` | Max pixel width for GIF conversion (aspect ratio preserved) |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated CORS origins |
 
-### 2. Load the Chrome Extension
+### 2. Build & Load the Chrome Extension
+
+```sh
+cd extension
+pnpm install
+pnpm build
+```
 
 1. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
 2. Enable **Developer mode** (top right).
