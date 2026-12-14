@@ -28,78 +28,44 @@ class HarvesterApp : Application() {
     override fun onCreate() {
         super.onCreate()
         settings = SettingsStore(this)
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notif_channel_name),
-            NotificationManager.IMPORTANCE_DEFAULT,
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
         )
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun showToast(message: String) {
-        mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+    fun showToast(message: String) = mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+
+    private fun notify(id: Int, icon: Int, title: String, text: String, ongoing: Boolean = false, intent: PendingIntent? = null) {
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(icon).setContentTitle(title).setContentText(text)
+            .setOngoing(ongoing).setAutoCancel(!ongoing)
+        if (ongoing) builder.setProgress(0, 0, true)
+        if (intent != null) builder.setContentIntent(intent)
+        getSystemService(NotificationManager::class.java).notify(id, builder.build())
     }
 
     fun harvestInBackground(url: String, asGif: Boolean = false) {
         val id = notifIds.incrementAndGet()
-        val nm = getSystemService(NotificationManager::class.java)
-
         showToast(getString(R.string.toast_downloading))
-        nm.notify(
-            id,
-            NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle(getString(R.string.notif_downloading_title))
-                .setContentText(url)
-                .setOngoing(true)
-                .setProgress(0, 0, true)
-                .build(),
-        )
+        notify(id, android.R.drawable.stat_sys_download, getString(R.string.notif_downloading_title), url, ongoing = true)
 
         scope.launch {
-            runCatching {
-                val cfg = settings.current()
-                HarvesterClient.downloadAndSave(this@HarvesterApp, cfg, url, asGif)
-            }.onSuccess { saved ->
-                val openIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(saved.uri, saved.item.contentType)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { HarvesterClient.downloadAndSave(this@HarvesterApp, settings.current(), url, asGif) }
+                .onSuccess { saved ->
+                    val open = Intent(Intent.ACTION_VIEW).setDataAndType(saved.uri, saved.item.contentType)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val pi = PendingIntent.getActivity(this@HarvesterApp, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    val label = if (saved.item.asGif) "GIF" else "Video"
+                    notify(id, android.R.drawable.stat_sys_download_done, getString(R.string.notif_saved_title, label), getString(R.string.notif_saved_body, saved.item.filename), intent = pi)
+                    showToast(getString(R.string.toast_saved, saved.item.filename))
                 }
-                val pi = PendingIntent.getActivity(
-                    this@HarvesterApp,
-                    id,
-                    openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                val label = if (saved.item.asGif) "GIF" else "Video"
-                nm.notify(
-                    id,
-                    NotificationCompat.Builder(this@HarvesterApp, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                        .setContentTitle(getString(R.string.notif_saved_title, label))
-                        .setContentText(getString(R.string.notif_saved_body, saved.item.filename))
-                        .setContentIntent(pi)
-                        .setAutoCancel(true)
-                        .build(),
-                )
-                showToast(getString(R.string.toast_saved, saved.item.filename))
-            }.onFailure { err ->
-                val msg = err.message ?: err.javaClass.simpleName
-                nm.notify(
-                    id,
-                    NotificationCompat.Builder(this@HarvesterApp, CHANNEL_ID)
-                        .setSmallIcon(android.R.drawable.stat_notify_error)
-                        .setContentTitle(getString(R.string.notif_failed_title))
-                        .setContentText(msg)
-                        .setAutoCancel(true)
-                        .build(),
-                )
-                showToast(getString(R.string.error_generic, msg))
-            }
+                .onFailure { err ->
+                    val msg = err.message ?: err.javaClass.simpleName
+                    notify(id, android.R.drawable.stat_notify_error, getString(R.string.notif_failed_title), msg)
+                    showToast(getString(R.string.error_generic, msg))
+                }
         }
     }
 
-    companion object {
-        const val CHANNEL_ID = "harvester_downloads"
-    }
+    companion object { const val CHANNEL_ID = "harvester_downloads" }
 }

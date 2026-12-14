@@ -1,53 +1,24 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.tasks.CacheableTask
-import org.gradle.api.tasks.InputDirectory
-import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
-import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.*
 
 @CacheableTask
 abstract class GenerateLocaleCodeEnumTask : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val resourcesDir: DirectoryProperty
-
-    @get:OutputFile
-    abstract val outputFile: RegularFileProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val resourcesDir: DirectoryProperty
+    @get:OutputFile abstract val outputFile: RegularFileProperty
 
     @TaskAction
     fun action() {
-        val targetDir = resourcesDir.get().asFile
-        val languages = targetDir.listFiles { file -> file.isDirectory }
-            ?.asSequence()
-            ?.map { it.name }
-            ?.filter { it.startsWith("values-") }
-            ?.toMutableList()
-            ?: mutableListOf()
-        languages.add("values-en-rUS")
-
-        val entries = languages
-            .distinct()
-            .sorted()
+        val codes = (resourcesDir.get().asFile.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }
+            ?.map { it.name }.orEmpty() + "values-en-rUS")
+            .distinct().sorted()
             .map { it.removePrefix("values-").replace("-r", "-") }
-            .joinToString(",\n    ") { code ->
-                """${code.uppercase().replace("-", "_")}("$code")"""
-            }
+            .joinToString(",\n    ") { """${it.uppercase().replace("-", "_")}("$it")""" }
 
-        val out = outputFile.get().asFile
-        out.parentFile.mkdirs()
-        out.writeText(
-            """
-            package com.gami13.gamimediaharvester.locales
-
-            enum class LocaleCode(val code: String) {
-                $entries;
-
-                companion object
-            }
-            """.trimIndent() + "\n"
-        )
+        outputFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("package com.gami13.gamimediaharvester.locales\n\nenum class LocaleCode(val code: String) {\n    $codes;\n    companion object\n}\n")
+        }
     }
 }

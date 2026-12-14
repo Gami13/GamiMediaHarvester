@@ -18,8 +18,8 @@ android {
         applicationId = "com.gami13.gamimediaharvester"
         minSdk = 33
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.3"
+        versionCode = 2
+        versionName = "0.2.4"
     }
 
     buildTypes {
