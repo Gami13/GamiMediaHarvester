@@ -66,6 +66,15 @@ observeDOM(() => {
       getMediaInfo: () => ({ url: extractTweetUrl(article), asGif: isTweetGif(article) })
     });
 
+    // Match the exact color & size of X's neighboring action-bar SVG icons.
+    const refSvg = mount.target.querySelector("svg") ?? article.querySelector('[role="group"] svg');
+    if (refSvg) {
+      const cs = getComputedStyle(refSvg);
+      btn.style.setProperty("--gmh-icon-color", cs.color);
+      const sz = parseFloat(cs.width);
+      if (sz >= 16 && sz <= 26) btn.style.setProperty("--gmh-icon-size", `${sz}px`);
+    }
+
     if (mount.isMetaRow) {
       mount.target.classList.add("gmh-x-meta-row");
       mount.target.appendChild(el("div", { className: "gmh-wrap gmh-wrap--right" }, btn));
