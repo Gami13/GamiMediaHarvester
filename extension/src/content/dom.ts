@@ -5,7 +5,7 @@ export const cleanUrl = (u: string): string => u.split("?")[0] ?? u;
 export interface ButtonOpts { site: Site; getMediaInfo: () => { url: string | null; asGif: boolean }; inline?: boolean; extraClass?: string; }
 
 const ICONS = {
-  download: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16.41l-5.7-5.7 1.41-1.42L11 12.59V2h2v10.59l3.3-3.3 1.41 1.42L12 16.41zM21 15l-.02 3.51c0 1.38-1.12 2.49-2.5 2.49H5.5C4.11 21 3 19.88 3 18.5V15h2v3.5c0 .28.22.5.5.5h12.98c.28 0 .5-.22.5-.5L19 15h2z"/></svg>`,
+  download: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16l-5.7-5.7 1.41-1.41L11 12.17V2.59h2v9.58l3.29-3.28 1.41 1.41L12 16zM21 14v3.5c0 1.93-1.57 3.5-3.5 3.5h-11C4.57 21 3 19.43 3 17.5V14h2v3.5c0 .83.67 1.5 1.5 1.5h11c.83 0 1.5-.67 1.5-1.5V14h2z"/></svg>`,
   spinner: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
   check: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.64 18.952l-5.55-4.861 1.317-1.504 3.951 3.459 8.459-10.948L19.4 6.32 9.64 18.952z"/></svg>`,
   error: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`
