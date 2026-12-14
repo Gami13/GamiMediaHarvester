@@ -17,18 +17,9 @@
 
   <section class="card">
     <h2>Server Settings</h2>
-    <label class="field">
-      <span>Server URL</span>
-      <input id="server-url" type="url" placeholder="http://127.0.0.1:8080" />
-    </label>
-    <label class="field">
-      <span>API Key (optional)</span>
-      <input id="api-key" type="password" placeholder="Leave blank if auth is disabled" />
-    </label>
-    <label class="field">
-      <span>Downloads Subfolder</span>
-      <input id="save-subfolder" type="text" placeholder="GamiMediaHarvester" />
-    </label>
+    <label class="field"><span>Server URL</span><input id="server-url" type="url" placeholder="http://127.0.0.1:8080" /></label>
+    <label class="field"><span>API Key (optional)</span><input id="api-key" type="password" placeholder="Leave blank if auth is disabled" /></label>
+    <label class="field"><span>Downloads Subfolder</span><input id="save-subfolder" type="text" placeholder="GamiMediaHarvester" /></label>
     <div class="actions">
       <button id="save-btn" class="btn btn--primary" type="button">Save &amp; Test</button>
       <span id="save-feedback" class="feedback"></span>
@@ -40,15 +31,10 @@
       <h2>Recent Cached Media</h2>
       <button id="refresh-btn" class="btn btn--ghost" type="button">Refresh</button>
     </div>
-    <ul id="cache-list" class="cache-list">
-      <li class="empty">No cached downloads yet.</li>
-    </ul>
+    <ul id="cache-list" class="cache-list"><li class="empty">No cached downloads yet.</li></ul>
   </section>
 
-  <footer class="footer">
-    <span>Tip: Hold <strong>Shift</strong> while clicking any Save button to force GIF conversion.</span>
-  </footer>
-
+  <footer class="footer"><span>Tip: Hold <strong>Shift</strong> while clicking any Save button to force GIF conversion.</span></footer>
   <script src="../dist/popup/popup.js"></script>
 </body>
 </html>

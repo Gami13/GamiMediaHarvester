@@ -9,15 +9,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/gamimediaharvester/backend/cache"
 	"github.com/gamimediaharvester/backend/config"
 	"github.com/gamimediaharvester/backend/downloader"
-	"github.com/gamimediaharvester/backend/utils"
 	"github.com/gamimediaharvester/backend/webServer"
-	"github.com/gamimediaharvester/backend/webServer/handler"
+	"github.com/lmittmann/tint"
 	_ "modernc.org/sqlite"
 )
 
@@ -26,18 +26,23 @@ var ddl string
 
 func must[T any](v T, err error) T {
 	if err != nil {
-		slog.Error("Startup failed", slog.Any("error", err))
+		slog.Error("Startup failed", "error", err)
 		panic(err)
 	}
 	return v
 }
 
 func main() {
-	config.Load()
-	cfg := config.Config
-	if err := utils.InitializeLogging(cfg.LogsDir, cfg.LogLevel); err != nil {
-		panic("failed to initialize logger: " + err.Error())
-	}
+	cfg := must(config.Load())
+
+	logPath := filepath.Join(cfg.LogsDir, "app_"+time.Now().Format("2006-01-02_15-04-05")+".log")
+	logFile := must(os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o666))
+	defer logFile.Close()
+	slog.SetDefault(slog.New(slog.NewMultiHandler(
+		tint.NewTextHandler(os.Stdout, &tint.Options{Level: cfg.LogLevel, TimeFormat: time.Stamp}),
+		tint.NewTextHandler(logFile, &tint.Options{Level: cfg.LogLevel, TimeFormat: time.Stamp, NoColor: true}),
+	)))
+	slog.Info("Logger initialized", "log_file", logPath, "log_level", cfg.LogLevel)
 
 	db := must(sql.Open(config.DatabaseDriver, cfg.DatabaseSource))
 	defer db.Close()
@@ -48,13 +53,13 @@ func main() {
 	engine := downloader.New(cfg, store)
 	ytVer, ffVer := engine.ToolVersions(context.Background())
 	slog.Info("GamiMediaHarvester ready",
-		slog.String("version", handler.Version),
-		slog.String("addr", cfg.ServerAddr),
-		slog.String("data_dir", cfg.DataDir),
-		slog.String("yt_dlp", ytVer),
-		slog.String("ffmpeg", ffVer),
-		slog.Bool("api_key_set", cfg.APIKey != ""),
-		slog.Bool("cookies_configured", cfg.CookiesConfigured()),
+		"version", webServer.Version,
+		"addr", cfg.ServerAddr,
+		"data_dir", cfg.DataDir,
+		"yt_dlp", ytVer,
+		"ffmpeg", ffVer,
+		"api_key_set", cfg.APIKey != "",
+		"cookies_configured", cfg.CookiesConfigured(),
 	)
 	if !cfg.CookiesConfigured() {
 		slog.Warn("No yt-dlp cookies configured; set COOKIES_FROM_BROWSER or COOKIES_FILE for Instagram/login-gated media")
@@ -63,12 +68,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	if cfg.CacheMaxBytes() > 0 || cfg.CacheTTL() > 0 {
+	if maxBytes, ttl := cfg.CacheMaxBytes(), cfg.CacheTTL(); maxBytes > 0 || ttl > 0 {
 		prune := func() {
-			if n, err := store.Prune(ctx, cfg.CacheMaxBytes(), cfg.CacheTTL()); err != nil {
-				slog.Warn("Cache prune failed", slog.Any("error", err))
+			if n, err := store.Prune(ctx, maxBytes, ttl); err != nil {
+				slog.Warn("Cache prune failed", "error", err)
 			} else if n > 0 {
-				slog.Info("Pruned expired/LRU cache entries", slog.Int("evicted", n))
+				slog.Info("Pruned expired/LRU cache entries", "evicted", n)
 			}
 		}
 		prune()
@@ -89,7 +94,7 @@ func main() {
 	srv := webServer.Start(cfg, store, engine)
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("Web server failed", slog.Any("error", err))
+			slog.Error("Web server failed", "error", err)
 			os.Exit(1)
 		}
 	}()

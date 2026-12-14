@@ -1,20 +1,9 @@
 import type { HealthResponseJson, ListCacheResponseJson, MediaItemJson } from "./gen/harvester/v1/harvester_pb";
 
-export type { HealthResponseJson, ListCacheResponseJson, MediaItemJson };
 export type Site = "twitter" | "reddit" | "instagram";
-
-export interface Settings {
-  serverUrl: string;
-  apiKey: string;
-  saveSubfolder: string;
-}
-
-export interface DownloadResult {
-  filename: string;
-  cached: boolean;
-  asGif: boolean;
-  sizeBytes: number;
-}
+export interface Settings { serverUrl: string; apiKey: string; saveSubfolder: string; }
+export interface DownloadResult { filename: string; cached: boolean; asGif: boolean; sizeBytes: number; }
+export type MsgResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export interface MessageMap {
   GMH_SETTINGS: { req: undefined; res: Settings };
@@ -24,18 +13,21 @@ export interface MessageMap {
   GMH_DOWNLOAD: { req: { url: string; asGif: boolean; site?: Site }; res: DownloadResult };
 }
 
-export type MsgResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export const DEFAULT_SETTINGS: Settings = { serverUrl: "http://127.0.0.1:8080", apiKey: "", saveSubfolder: "GamiMediaHarvester" };
 
-export const DEFAULT_SETTINGS: Settings = {
-  serverUrl: "http://127.0.0.1:8080",
-  apiKey: "",
-  saveSubfolder: "GamiMediaHarvester"
+export const formatSize = (bytes?: string | number): string => {
+  const n = Number(bytes || 0);
+  return n <= 0 ? "" : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 };
 
-export function formatSize(bytes?: string | number): string {
-  const n = Number(bytes || 0);
-  if (n <= 0) return "";
-  return n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props?: Partial<HTMLElementTagNameMap[K]>,
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const node = Object.assign(document.createElement(tag), props);
+  if (children.length) node.append(...children);
+  return node;
 }
 
 export function sendMessage<K extends keyof MessageMap>(

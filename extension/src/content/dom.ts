@@ -1,7 +1,8 @@
-import { formatSize, sendMessage, type Site } from "../shared";
+import { el, formatSize, sendMessage, type Site } from "../shared";
 
 export const MARKER = "data-gmh-injected";
 export const cleanUrl = (u: string): string => u.split("?")[0] ?? u;
+export interface ButtonOpts { site: Site; getMediaInfo: () => { url: string | null; asGif: boolean }; inline?: boolean; extraClass?: string; }
 
 const ICONS = {
   download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
@@ -10,37 +11,17 @@ const ICONS = {
   error: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`
 } as const;
 
-export interface ButtonOpts {
-  site: Site;
-  getMediaInfo: () => { url: string | null; asGif: boolean };
-  inline?: boolean;
-  extraClass?: string;
-}
-
 export function showToast(message: string, kind: "info" | "success" | "error" = "info", durationMs = 3500): void {
-  let container = document.getElementById("gmh-toast-container");
-  if (!container) {
-    container = Object.assign(document.createElement("div"), { id: "gmh-toast-container" });
-    document.body.appendChild(container);
-  }
-  const toast = Object.assign(document.createElement("div"), {
-    className: `gmh-toast gmh-toast--${kind}`,
-    textContent: message
-  });
-  container.appendChild(toast);
+  const container = document.getElementById("gmh-toast-container") ?? document.body.appendChild(el("div", { id: "gmh-toast-container" }));
+  const toast = container.appendChild(el("div", { className: `gmh-toast gmh-toast--${kind}`, textContent: message }));
   setTimeout(() => {
     toast.remove();
-    if (!container?.childElementCount) container?.remove();
+    if (!container.childElementCount) container.remove();
   }, durationMs);
 }
 
-export function hasGifBadge(root: ParentNode | null): boolean {
-  if (!root) return false;
-  for (const el of root.querySelectorAll("span, div")) {
-    if (!el.childElementCount && el.textContent?.trim() === "GIF") return true;
-  }
-  return false;
-}
+export const hasGifBadge = (root: ParentNode | null): boolean =>
+  Boolean(root && [...root.querySelectorAll("span, div")].some((n) => !n.childElementCount && n.textContent?.trim() === "GIF"));
 
 function setBtnState(btn: HTMLButtonElement, state: "" | "loading" | "success" | "error", icon: keyof typeof ICONS, html: string): void {
   btn.classList.remove("gmh-btn--loading", "gmh-btn--success", "gmh-btn--error");
@@ -49,11 +30,7 @@ function setBtnState(btn: HTMLButtonElement, state: "" | "loading" | "success" |
 }
 
 export function createDownloadButton({ site, getMediaInfo, inline = false, extraClass = "" }: ButtonOpts): HTMLButtonElement {
-  const btn = Object.assign(document.createElement("button"), {
-    type: "button",
-    className: `gmh-btn ${inline ? "gmh-btn--inline" : ""} ${extraClass}`.trim()
-  });
-
+  const btn = el("button", { type: "button", className: `gmh-btn ${inline ? "gmh-btn--inline" : ""} ${extraClass}`.trim() });
   const renderIdle = (asGif: boolean) => {
     btn.classList.toggle("gmh-btn--gif", asGif);
     btn.title = asGif ? "Download as GIF (GamiMediaHarvester)" : "Download Video (Shift+Click to save as GIF)";
@@ -61,11 +38,9 @@ export function createDownloadButton({ site, getMediaInfo, inline = false, extra
   };
 
   renderIdle(getMediaInfo().asGif);
-
   btn.addEventListener("click", async (event) => {
     event.preventDefault();
     event.stopPropagation();
-
     const info = getMediaInfo();
     if (!info.url) return showToast("Could not detect post URL for this media.", "error");
 
@@ -73,20 +48,17 @@ export function createDownloadButton({ site, getMediaInfo, inline = false, extra
     setBtnState(btn, "loading", "spinner", `<span>${asGif ? "GIF…" : "Saving…"}</span>`);
 
     const res = await sendMessage("GMH_DOWNLOAD", { url: info.url, asGif, site });
-    if (!res.ok) {
+    if (res.ok) {
+      const { cached, asGif: isGif, filename, sizeBytes } = res.data;
+      const size = formatSize(sizeBytes);
+      setBtnState(btn, "success", "check", `<span>${cached ? "Cached" : "Saved"}</span>`);
+      showToast(`${isGif ? "GIF" : "Video"} saved${cached ? " (from server cache)" : ""}: ${filename}${size ? ` (${size})` : ""}`, "success");
+    } else {
       setBtnState(btn, "error", "error", `<span>Error</span>`);
       showToast(res.error, "error", 5000);
-      setTimeout(() => renderIdle(info.asGif), 2600);
-      return;
     }
-
-    const d = res.data;
-    setBtnState(btn, "success", "check", `<span>${d.cached ? "Cached" : "Saved"}</span>`);
-    const size = formatSize(d.sizeBytes);
-    showToast(`${d.asGif ? "GIF" : "Video"} saved${d.cached ? " (from server cache)" : ""}: ${d.filename}${size ? ` (${size})` : ""}`, "success");
-    setTimeout(() => renderIdle(info.asGif), 2200);
+    setTimeout(() => renderIdle(info.asGif), res.ok ? 2200 : 2600);
   });
-
   return btn;
 }
 

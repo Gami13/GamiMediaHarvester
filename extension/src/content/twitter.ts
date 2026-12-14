@@ -1,51 +1,40 @@
+import { el } from "../shared";
 import { MARKER, cleanUrl, createDownloadButton, hasGifBadge, observeDOM } from "./dom";
 
-function isInsideQuotedTweet(el: Element, article: Element): boolean {
-  const quoteCard = el.closest('[role="link"][tabindex="0"]');
-  return Boolean(quoteCard && article.contains(quoteCard));
-}
+const isQuoted = (node: Element, article: Element): boolean => {
+  const card = node.closest('[role="link"][tabindex="0"]');
+  return Boolean(card && article.contains(card));
+};
 
-function ownMediaElements(article: Element): Element[] {
-  return [...article.querySelectorAll('[data-testid="videoPlayer"], [data-testid="videoComponent"], video')].filter(
-    (el) => !isInsideQuotedTweet(el, article)
-  );
-}
+const ownMedia = (article: Element): Element[] =>
+  [...article.querySelectorAll('[data-testid="videoPlayer"], [data-testid="videoComponent"], video')].filter((n) => !isQuoted(n, article));
 
 function extractTweetUrl(article: Element): string | null {
-  const timeLink = article.querySelector("time")?.closest<HTMLAnchorElement>("a[href*='/status/']");
-  if (timeLink?.href) return cleanUrl(timeLink.href);
-  const statusLink = [...article.querySelectorAll<HTMLAnchorElement>("a[href*='/status/']")].find(
-    (a) => !isInsideQuotedTweet(a, article) && /\/status\/\d+/.test(a.getAttribute("href") ?? "")
-  );
-  if (statusLink?.href) return cleanUrl(statusLink.href);
-  return /\/status\/\d+/.test(location.pathname) ? cleanUrl(location.href) : null;
+  const href =
+    article.querySelector("time")?.closest<HTMLAnchorElement>("a[href*='/status/']")?.href ||
+    [...article.querySelectorAll<HTMLAnchorElement>("a[href*='/status/']")].find(
+      (a) => !isQuoted(a, article) && /\/status\/\d+/.test(a.getAttribute("href") ?? "")
+    )?.href;
+  return href ? cleanUrl(href) : /\/status\/\d+/.test(location.pathname) ? cleanUrl(location.href) : null;
 }
 
-function isTweetGif(article: Element): boolean {
-  for (const el of ownMediaElements(article)) {
-    const v = el.tagName === "VIDEO" ? (el as HTMLVideoElement) : el.querySelector("video");
-    const src = v?.currentSrc || v?.src || v?.querySelector("source")?.src || "";
-    if (src.includes("tweet_video")) return true;
-    if (hasGifBadge(el)) return true;
-  }
-  return false;
-}
+const isTweetGif = (article: Element): boolean =>
+  ownMedia(article).some((node) => {
+    const v = node.tagName === "VIDEO" ? (node as HTMLVideoElement) : node.querySelector("video");
+    return (v?.currentSrc || v?.src || v?.querySelector("source")?.src || "").includes("tweet_video") || hasGifBadge(node);
+  });
 
 observeDOM(() => {
   for (const article of document.querySelectorAll(`article[data-testid="tweet"]:not([${MARKER}])`)) {
-    if (!ownMediaElements(article).length) continue;
-    const actionBar = article.querySelector('[role="group"]:last-of-type');
+    const actionBar = ownMedia(article).length ? article.querySelector('[role="group"]:last-of-type') : null;
     if (!actionBar) continue;
-
     article.setAttribute(MARKER, "1");
-    const wrap = Object.assign(document.createElement("div"), {
-      style: "display:inline-flex;align-items:center;margin-left:4px"
-    });
-    wrap.appendChild(createDownloadButton({
-      site: "twitter",
-      inline: true,
-      getMediaInfo: () => ({ url: extractTweetUrl(article), asGif: isTweetGif(article) })
-    }));
-    actionBar.appendChild(wrap);
+    actionBar.appendChild(
+      el("div", { className: "gmh-wrap" }, createDownloadButton({
+        site: "twitter",
+        inline: true,
+        getMediaInfo: () => ({ url: extractTweetUrl(article), asGif: isTweetGif(article) })
+      }))
+    );
   }
 });

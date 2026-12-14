@@ -1,30 +1,16 @@
 .gmh-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 9999px;
-  background: rgba(18, 20, 26, 0.82);
-  color: #f3f4f6;
-  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: transform 0.12s, background-color 0.15s, border-color 0.15s, color 0.15s;
-  user-select: none;
-  z-index: 20;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9999px; background: rgba(18, 20, 26, 0.82); color: #f3f4f6;
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; cursor: pointer; user-select: none; z-index: 20;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform 0.12s, background-color 0.15s, border-color 0.15s, color 0.15s;
 }
-
 .gmh-btn:hover { background: rgba(99, 102, 241, 0.92); border-color: rgba(165, 180, 252, 0.55); color: #fff; transform: translateY(-1px); }
 .gmh-btn:active { transform: translateY(0); }
 .gmh-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.gmh-wrap { display: inline-flex; align-items: center; margin-left: 4px; }
 
 .gmh-btn--inline { background: transparent; border-color: transparent; color: inherit; backdrop-filter: none; padding: 0 8px; }
 .gmh-btn--inline:hover { background: rgba(99, 102, 241, 0.16); border-color: rgba(99, 102, 241, 0.35); color: #818cf8; transform: none; }
-
 .gmh-btn--gif .gmh-badge { background: rgba(236, 72, 153, 0.9); color: #fff; font: 700 10px/1 inherit; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.04em; }
 .gmh-btn--loading { pointer-events: none; opacity: 0.85; }
 .gmh-btn--loading svg { animation: gmh-spin 0.85s linear infinite; }
@@ -36,20 +22,13 @@
 
 #gmh-toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 2147483647; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .gmh-toast {
-  pointer-events: auto;
-  max-width: 340px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(17, 24, 39, 0.95);
-  color: #f9fafb;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  animation: gmh-fade-in 0.18s ease-out;
+  pointer-events: auto; max-width: 340px; padding: 10px 14px; border-radius: 10px; background: rgba(17, 24, 39, 0.95); color: #f9fafb;
+  border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; animation: gmh-fade-in 0.18s ease-out;
 }
 .gmh-toast--success { border-left: 4px solid #10b981; }
 .gmh-toast--error { border-left: 4px solid #ef4444; }
 .gmh-toast--info { border-left: 4px solid #6366f1; }
 
-@keyframes gmh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes gmh-spin { to { transform: rotate(360deg); } }
 @keyframes gmh-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }

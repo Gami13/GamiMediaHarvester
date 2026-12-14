@@ -26,20 +26,15 @@ var (
 	ErrUnsupportedSite = errors.New("unsupported website (supported: twitter/x, reddit, instagram)")
 
 	nonSafeRe      = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
-	trackingParams = map[string]struct{}{
-		"s": {}, "t": {}, "igsh": {}, "igshid": {}, "fbclid": {},
-		"ref": {}, "ref_src": {}, "ref_url": {}, "share_id": {}, "rdt": {},
-	}
+	trackingParams = []string{"s", "t", "igsh", "igshid", "fbclid", "ref", "ref_src", "ref_url", "share_id", "rdt"}
 )
 
-// Request specifies a media download job.
 type Request struct {
 	URL   string
 	AsGIF bool
 	Site  string
 }
 
-// Result describes a completed or cached download.
 type Result struct {
 	Entry     cache.Entry
 	MediaPath string
@@ -52,7 +47,6 @@ type Engine struct {
 	store *cache.Store
 }
 
-// New creates a new Engine.
 func New(cfg config.Configuration, store *cache.Store) *Engine {
 	return &Engine{cfg: cfg, store: store}
 }
@@ -88,7 +82,7 @@ func NormalizeAndValidate(rawURL string, allowAnyDomain bool) (string, string, e
 	q := u.Query()
 	for k := range q {
 		lk := strings.ToLower(k)
-		if _, drop := trackingParams[lk]; drop || strings.HasPrefix(lk, "utm_") {
+		if slices.Contains(trackingParams, lk) || strings.HasPrefix(lk, "utm_") {
 			q.Del(k)
 		}
 	}
@@ -124,8 +118,7 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 	}
 
 	id := cache.Key(normalizedURL, req.AsGIF)
-	unlock := e.store.LockKey(id)
-	defer unlock()
+	defer e.store.LockKey(id)()
 
 	if entry, mediaPath, err := e.store.Get(ctx, id); err == nil {
 		return &Result{Entry: *entry, MediaPath: mediaPath, Cached: true}, nil
@@ -144,8 +137,7 @@ func (e *Engine) Download(ctx context.Context, req Request) (*Result, error) {
 
 	ext := cmp.Or(strings.TrimPrefix(strings.ToLower(filepath.Ext(finalPath)), "."), "mp4")
 	isGIF := ext == "gif"
-	wantGIF := req.AsGIF || shouldAutoGIF(site, meta)
-	if wantGIF && !isGIF {
+	if (req.AsGIF || shouldAutoGIF(site, meta)) && !isGIF {
 		gifPath := filepath.Join(tmpDir, "converted.gif")
 		if err := e.convertToGIF(ctx, finalPath, gifPath); err != nil {
 			return nil, err
@@ -197,26 +189,17 @@ type ytDlpMeta struct {
 	Fallback     string `json:"_filename"`
 }
 
-// shouldAutoGIF detects MP4-backed GIFs from yt-dlp metadata so clients that
-// only send a raw URL (e.g. Android Share Sheet or right-click menu) still get .gif files.
+// shouldAutoGIF detects MP4-backed GIFs from yt-dlp metadata.
 func shouldAutoGIF(site string, meta ytDlpMeta) bool {
 	if strings.EqualFold(meta.Ext, "gif") {
 		return true
 	}
-	combinedURL := strings.ToLower(meta.URL + " " + meta.WebpageURL)
-	extractor := strings.ToLower(meta.ExtractorKey)
-	if strings.Contains(extractor, "redgifs") || strings.Contains(extractor, "giphy") || strings.Contains(extractor, "tenor") {
+	ext := strings.ToLower(meta.ExtractorKey)
+	if slices.ContainsFunc([]string{"redgifs", "giphy", "tenor"}, func(s string) bool { return strings.Contains(ext, s) }) {
 		return true
 	}
-	if meta.ACodec == "none" {
-		if site == "twitter" && strings.Contains(combinedURL, "tweet_video") {
-			return true
-		}
-		if strings.Contains(combinedURL, ".gif") {
-			return true
-		}
-	}
-	return false
+	combined := strings.ToLower(meta.URL + " " + meta.WebpageURL)
+	return meta.ACodec == "none" && (strings.Contains(combined, ".gif") || (site == "twitter" && strings.Contains(combined, "tweet_video")))
 }
 
 func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bool) (string, ytDlpMeta, error) {
@@ -246,10 +229,10 @@ func (e *Engine) runYtDlp(ctx context.Context, mediaURL, tmpDir string, asGIF bo
 
 	var meta ytDlpMeta
 	_ = json.Unmarshal(bytes.TrimSpace(stdout), &meta)
-	for _, candidate := range []string{meta.Filename, meta.Fallback} {
-		if candidate != "" {
-			if _, err := os.Stat(candidate); err == nil {
-				return candidate, meta, nil
+	for _, p := range []string{meta.Filename, meta.Fallback} {
+		if p != "" {
+			if _, err := os.Stat(p); err == nil {
+				return p, meta, nil
 			}
 		}
 	}
@@ -300,22 +283,14 @@ func runCmd(ctx context.Context, bin string, args ...string) ([]byte, error) {
 
 func sanitizeToken(s string) string {
 	s = strings.Trim(nonSafeRe.ReplaceAllString(strings.TrimSpace(s), "_"), "_-")
-	if len(s) > 40 {
-		return s[:40]
-	}
-	return s
+	return s[:min(len(s), 40)]
 }
 
 func buildFilename(site string, meta ytDlpMeta, fallbackID, ext string) string {
-	var parts []string
-	for _, tok := range []string{
+	parts := slices.DeleteFunc([]string{
 		sanitizeToken(site),
 		cmp.Or(sanitizeToken(meta.UploaderID), sanitizeToken(meta.Uploader)),
 		cmp.Or(sanitizeToken(meta.ID), fallbackID[:12]),
-	} {
-		if tok != "" {
-			parts = append(parts, tok)
-		}
-	}
+	}, func(s string) bool { return s == "" })
 	return strings.Join(parts, "_") + "." + ext
 }
