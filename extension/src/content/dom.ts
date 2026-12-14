@@ -11,12 +11,17 @@ const ICONS = {
   error: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`
 } as const;
 
-export function showToast(message: string, kind: "info" | "success" | "error" = "info", durationMs = 3500): void {
+export function showToast(message: string, kind: "info" | "success" | "error" = "info", site: Site = "twitter", durationMs = 3200): void {
   const container = document.getElementById("gmh-toast-container") ?? document.body.appendChild(el("div", { id: "gmh-toast-container" }));
-  const toast = container.appendChild(el("div", { className: `gmh-toast gmh-toast--${kind}`, textContent: message }));
+  container.dataset.site = site;
+  const icon = el("span", { className: "gmh-toast__icon", innerHTML: ICONS[kind === "error" ? "error" : kind === "success" ? "check" : "download"] });
+  const toast = container.appendChild(el("div", { className: `gmh-toast gmh-toast--${site} gmh-toast--${kind}` }, icon, el("span", { textContent: message })));
   setTimeout(() => {
-    toast.remove();
-    if (!container.childElementCount) container.remove();
+    toast.classList.add("gmh-toast--out");
+    setTimeout(() => {
+      toast.remove();
+      if (!container.childElementCount) container.remove();
+    }, 180);
   }, durationMs);
 }
 
@@ -42,20 +47,20 @@ export function createDownloadButton({ site, getMediaInfo, inline = false, label
     event.preventDefault();
     event.stopPropagation();
     const info = getMediaInfo();
-    if (!info.url) return showToast("Could not detect post URL for this media.", "error");
+    if (!info.url) return showToast("Could not detect post URL.", "error", site);
 
     const asGif = info.asGif || event.shiftKey;
     setBtnState(btn, "loading", "spinner", "");
 
     const res = await sendMessage("GMH_DOWNLOAD", { url: info.url, asGif, site });
     if (res.ok) {
-      const { cached, asGif: isGif, filename, sizeBytes } = res.data;
+      const { cached, asGif: isGif, sizeBytes } = res.data;
       const size = formatSize(sizeBytes);
       setBtnState(btn, "success", "check", "");
-      showToast(`${isGif ? "GIF" : "Video"} saved${cached ? " (from server cache)" : ""}: ${filename}${size ? ` (${size})` : ""}`, "success");
+      showToast(`Saved ${isGif ? "GIF" : "video"}${cached ? " (cached)" : ""}${size ? ` · ${size}` : ""}`, "success", site);
     } else {
       setBtnState(btn, "error", "error", "");
-      showToast(res.error, "error", 5000);
+      showToast(res.error, "error", site, 5000);
     }
     setTimeout(() => renderIdle(info.asGif), res.ok ? 2200 : 2600);
   });

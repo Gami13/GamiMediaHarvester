@@ -23,17 +23,42 @@
 .gmh-overlay-anchor { position: relative; }
 .gmh-overlay-btn { position: absolute; top: 10px; right: 10px; z-index: 30; }
 
-#gmh-toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 2147483647; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.gmh-toast {
-  pointer-events: auto; max-width: 340px; padding: 10px 14px; border-radius: 10px;
-  background: rgba(15, 20, 25, 0.94); color: #eff3f4; border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
-  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  animation: gmh-fade-in 0.18s ease-out;
+#gmh-toast-container {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  z-index: 2147483647; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
 }
-.gmh-toast--success { border-left: 4px solid #00ba7c; }
-.gmh-toast--error { border-left: 4px solid #f4212e; }
-.gmh-toast--info { border-left: 4px solid #1d9bf0; }
+.gmh-toast {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; max-width: 420px;
+  font: 500 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  animation: gmh-fade-in 0.16s ease-out; transition: opacity 0.18s, transform 0.18s;
+}
+.gmh-toast--out { opacity: 0; transform: translateY(6px); }
+.gmh-toast__icon { display: inline-flex; flex-shrink: 0; }
+.gmh-toast__icon svg { width: 16px; height: 16px; }
+
+/* Twitter / X: crisp solid X-blue bar (red on error) */
+.gmh-toast--twitter {
+  padding: 11px 16px; border-radius: 4px; background: #1d9bf0; color: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.gmh-toast--twitter.gmh-toast--error { background: #f4212e; }
+
+/* Reddit: rounded pill snackbar matching shreddit theme */
+.gmh-toast--reddit {
+  padding: 10px 16px; border-radius: 9999px;
+  background: var(--color-neutral-background-strong, #1a1a1b); color: var(--color-neutral-content-strong, #f2f4f5);
+  border: 1px solid var(--color-neutral-border, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-size: 13px; font-weight: 600;
+}
+.gmh-toast--reddit.gmh-toast--success .gmh-toast__icon { color: #46d160; }
+.gmh-toast--reddit.gmh-toast--error .gmh-toast__icon { color: #ff585b; }
+
+/* Instagram: minimal dark charcoal bar */
+.gmh-toast--instagram {
+  padding: 10px 16px; border-radius: 8px; background: #262626; color: #fafafa;
+  border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); font-size: 13.5px;
+}
+.gmh-toast--instagram.gmh-toast--error .gmh-toast__icon { color: #ed4956; }
 
 @keyframes gmh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes gmh-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes gmh-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
