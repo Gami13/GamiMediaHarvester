@@ -13,7 +13,7 @@ export interface MessageMap {
   GMH_DOWNLOAD: { req: { url: string; asGif: boolean; site?: Site }; res: DownloadResult };
 }
 
-export const DEFAULT_SETTINGS: Settings = { serverUrl: "http://127.0.0.1:8080", apiKey: "", saveSubfolder: "GamiMediaHarvester" };
+export const DEFAULT_SETTINGS: Settings = { serverUrl: "https://download.gami.ovh", apiKey: "", saveSubfolder: "GamiMediaHarvester" };
 
 export const formatSize = (bytes?: string | number): string => {
   const n = Number(bytes || 0);
